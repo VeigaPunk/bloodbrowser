@@ -373,8 +373,13 @@ public final class CoreTest implements Browser.Listener {
         until("removed", () -> { try { return !get(t.browser.extensions.list()).contains(e); } catch (Exception x) { return false; } });
     }
 
+    static final java.util.concurrent.atomic.AtomicInteger busy = new java.util.concurrent.atomic.AtomicInteger();
+
     static void scripts(CoreTest t) throws Exception {
         Tab a = t.open(SITE + "/page");
+        Installer.Candidate again = get(t.browser.extensions.fetch(SITE + "/busy.js"));
+        check(busy.get() == 2, "a server that was busy for a moment is asked again: " + busy.get());
+        t.browser.extensions.discard(again);
         Extension plain = t.install("document.title = 'Scripted ' + typeof unsafeWindow; window.mine = 1;".getBytes(StandardCharsets.UTF_8), "my script.js");
         check(plain.isScript() && plain.name().equals("my script"), "a plain .js file is a script named after its file");
         untilJs(a, "window.mine===1", "it runs at once on the open page");
@@ -481,8 +486,14 @@ public final class CoreTest implements Browser.Listener {
                 }
                 return;
             }
+            // Busy the first time it is asked, as real servers sometimes are.
+            if (path.equals("/busy.js") && busy.getAndIncrement() == 0) {
+                x.sendResponseHeaders(503, -1);
+                x.close();
+                return;
+            }
             if (path.equals("/file")) x.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"a.txt\"");
-            String text = path.equals("/plain") ? "plain" : path.equals("/file") ? "saved" : path.equals("/require.js") ? "const required = 41;"
+            String text = path.equals("/plain") ? "plain" : path.equals("/file") ? "saved" : path.equals("/require.js") ? "const required = 41;" : path.equals("/busy.js") ? "window.busy = 1;"
                     : path.equals("/echo") ? x.getRequestMethod() + " " + x.getRequestHeaders().getFirst("x-a") + " " + new String(request, StandardCharsets.UTF_8) : pages.get(path);
             if (pages.containsKey(path)) x.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
             else x.getResponseHeaders().set("Content-Type", path.endsWith(".js") ? "text/javascript" : "text/plain; charset=utf-8");

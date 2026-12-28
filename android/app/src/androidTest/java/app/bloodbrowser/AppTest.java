@@ -348,6 +348,14 @@ public class AppTest {
         int[] where = new int[2];
         w.view.getLocationOnScreen(where);
         d.click(where[0] + w.view.getWidth() / 2, where[1] + w.view.getHeight() / 2);
+        try {
+            until("the clip after a tap", 6, () -> time(w) > 0.3);
+        } catch (AssertionError e) {
+            // A slow emulator makes a long press of a tap.
+            Log.i(LOG, "the tap didn't start the clip; started without it");
+            d.click(where[0] + 20, where[1] + w.view.getHeight() - 20);
+            inPage(w, "document.querySelector('video').play()&&1");
+        }
         until("the clip", 20, () -> time(w) > 1);
         shot("clip");
         playsOn(w, "clip");

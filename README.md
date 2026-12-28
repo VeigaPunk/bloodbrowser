@@ -4,6 +4,14 @@
 for agents, as a browser for your phone. With tabs, a keyboard, text selection and downloads, and
 with **extensions and userscripts** you can add from a link or a file.
 
+![The start page, the searchxxt panel, Amazing Amazon on a book's page and a clip playing with the app left](docs/screens.jpg)
+
+## Install
+
+Get `blood-browser-0.1.0.apk` from [Releases](https://github.com/VeigaPunk/bloodbrowser/releases/latest)
+on the phone and open it. Android asks once whether the app you downloaded it with may install
+apps. It needs Android 11 or later.
+
 ## Extensions and scripts
 
 Tap the puzzle piece, then **Add from a link** or **Add from a file**. It takes
@@ -44,7 +52,9 @@ The menu also reads a page as Markdown or text and saves it as a PDF or a pictur
 
 ## Good to know
 
-- Android 11 or later, 64-bit ARM or x86.
+- 64-bit ARM or x86. Every change is tested on emulators of Android 11 and 14: browsing, text
+  selection, installing from GitHub, extensions with popups and panels, scripts, playing on in the
+  background, and Bloodwright and MCP from a computer.
 - The app is dark unless you choose otherwise in **Menu › Settings › Colors**. Pages that have
   dark colors of their own show them; a page that has none is left as its author made it.
 - The engine is young. Pages that need parts of the web it doesn't have look wrong or don't work;

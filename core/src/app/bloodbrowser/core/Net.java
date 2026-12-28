@@ -19,8 +19,28 @@ import java.util.function.Predicate;
 final class Net {
     private Net() {}
 
+    /** A file for the app itself. A server that is busy for a moment is asked again. */
     static byte[] get(String url, long limit) throws IOException {
-        return open(url, "GET", null, null, u -> true, true, new HttpURLConnection[1], c -> Io.readAll(c.getInputStream(), limit));
+        for (int tries = 1; ; tries++) {
+            try {
+                return open(url, "GET", null, null, u -> true, true, new HttpURLConnection[1], c -> Io.readAll(c.getInputStream(), limit));
+            } catch (Busy e) {
+                if (tries == 3) throw e;
+                try {
+                    Thread.sleep(1500L * tries);
+                } catch (InterruptedException x) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /** The server said that it can't answer now: 502, 503 or 504. */
+    static final class Busy extends IOException {
+        Busy(String message) {
+            super(message);
+        }
     }
 
     interface Use<T> {
@@ -69,6 +89,7 @@ final class Net {
                     url = next;
                     continue;
                 }
+                if (strict && (status == 502 || status == 503 || status == 504)) throw new Busy("The server answered " + status);
                 if (strict && status >= 400) throw new IOException(status == 404 ? "There is nothing at " + address : "The server answered " + status);
                 return use.with(c);
             } finally {
