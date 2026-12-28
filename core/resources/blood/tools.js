@@ -80,11 +80,19 @@
       icons.sort((a, b) => size(b) - size(a));
       const best = icons.find((l) => size(l) <= 192) ?? icons[0];
       const theme = [...document.querySelectorAll('meta[name="theme-color" i]')].find((m) => !m.media || matchMedia(m.media).matches);
-      const m = { what: "page", icon: best?.href ?? (/^https?:$/.test(location.protocol) ? new URL("/favicon.ico", location.href).href : ""), theme: color(theme?.content) };
+      const m = { what: "page", title: document.title, icon: best?.href ?? (/^https?:$/.test(location.protocol) ? new URL("/favicon.ico", location.href).href : ""), theme: color(theme?.content) };
       const s = JSON.stringify(m);
       if (s !== last) { last = s; tell(m); }
     };
-    if (document.readyState === "loading") addEventListener("DOMContentLoaded", page, { once: true }); else page();
+    let watched;
+    const watch = () => {
+      const title = document.querySelector("title");
+      if (title && title !== watched) { watched = title; changes.observe(title, { childList: true, characterData: true, subtree: true }); }
+      if (document.readyState !== "loading") page(); else if (title) tell({ what: "title", title: document.title });
+    };
+    const changes = new MutationObserver(watch);
+    const start = () => { if (document.head) changes.observe(document.head, { childList: true }); watch(); };
+    if (document.readyState === "loading") addEventListener("DOMContentLoaded", start, { once: true }); else start();
     addEventListener("load", page, { once: true });
   }
 

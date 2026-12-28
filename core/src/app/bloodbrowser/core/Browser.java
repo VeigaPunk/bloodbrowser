@@ -147,7 +147,6 @@ public final class Browser {
         Process mine = process;
         cdp = new Cdp(process.getInputStream(), process.getOutputStream(), loop);
         cdp.start(this::event, () -> { if (process == mine) ended(); });
-        cdp.send(null, "Target.setDiscoverTargets", "discover", true);
         cdp.send(null, "Target.setAutoAttach", "autoAttach", true, "waitForDebuggerOnStart", true, "flatten", true);
         cdp.send(null, "Browser.setDownloadBehavior", "behavior", "allowAndName", "downloadPath", downloads.getPath(), "eventsEnabled", true);
         extensions.startAll();
@@ -254,10 +253,6 @@ public final class Browser {
                     if (s instanceof Tab t && tabs.contains(t)) forget(t);
                     else if (s instanceof ExtensionPage x) dropPage(x);
                 }
-            }
-            case "Target.targetInfoChanged" -> {
-                JSONObject info = Json.at(p, "targetInfo");
-                for (Session s : sessions.values()) if (s instanceof Tab t && Json.str(info, "targetId").equals(t.target)) t.titled(Json.str(info, "title"));
             }
             case "Browser.downloadWillBegin" -> files.put(Json.str(p, "guid"), Json.str(p, "suggestedFilename"));
             case "Browser.downloadProgress" -> {
@@ -463,7 +458,7 @@ public final class Browser {
             for (Tab t : tabs) if (!t.asleep() && t.url.startsWith("http")) {
                 all.add(t.send("Storage.clearDataForOrigin", "origin", Extension.originOf(t.url), "storageTypes", "all").exceptionally(x -> null));
             }
-            return CompletableFuture.allOf(all.toArray(new CompletableFuture[0]));
+            return CompletableFuture.allOf(all.toArray(new CompletableFuture<?>[0]));
         }));
     }
 

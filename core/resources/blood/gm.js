@@ -27,7 +27,7 @@ function (info, script) {
     const stop = new AbortController();
     const url = new URL(o.url, location.href).href;
     const state = { readyState: 1, status: 0, statusText: "", responseHeaders: "", finalUrl: url, response: null, context: o.context };
-    const tell = (name, more) => { try { o[name]?.call(state, Object.assign(state, more)); } catch (e) { setTimeout(() => { throw e; }); } };
+    const tell = (name, more) => { Object.assign(state, more); try { o[name]?.call(state, state); } catch (e) { setTimeout(() => { throw e; }); } };
     const timer = o.timeout ? setTimeout(() => stop.abort("timeout"), o.timeout) : 0;
     const done = (async () => {
       try {

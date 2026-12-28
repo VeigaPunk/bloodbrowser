@@ -150,6 +150,7 @@ public final class Installer {
 
         // The manifest nearest the top marks the folder that is the extension.
         String root = null;
+        String manifest = "manifest.json";
         String script = null;
         int count = 0;
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes, start, bytes.length - start))) {
@@ -157,11 +158,18 @@ public final class Installer {
                 if (++count > MOST_FILES) throw new IOException("It has too many files");
                 String n = e.getName();
                 if (script == null && n.endsWith(".user.js")) script = new String(Io.readAll(zip, 32 << 20), StandardCharsets.UTF_8);
-                if (!n.equals("manifest.json") && !n.endsWith("/manifest.json")) continue;
-                if (!below.isEmpty() && !n.substring(n.indexOf('/') + 1).equals(below + "/manifest.json")) continue;
+                String file = n.substring(n.lastIndexOf('/') + 1);
+                // Sources often keep one for each browser and pick when they are built.
+                if (!file.matches("manifest([._-](chrome|chromium|firefox))?\\.json")) continue;
+                if (!below.isEmpty() && !n.substring(n.indexOf('/') + 1).equals(below + "/" + file)) continue;
                 if (!isManifest(Io.readAll(zip, 4 << 20))) continue;
-                String r = n.substring(0, n.length() - "manifest.json".length());
-                if (root == null || depth(r) < depth(root) || depth(r) == depth(root) && prefer(r) < prefer(root)) root = r;
+                String r = n.substring(0, n.length() - file.length());
+                int order = root == null ? -1 : Integer.compare(depth(r), depth(root));
+                if (order == 0) order = Integer.compare(prefer(r + file), prefer(root + manifest));
+                if (order < 0) {
+                    root = r;
+                    manifest = file;
+                }
             }
         }
         if (root == null && script != null) return script(script, source);
@@ -179,6 +187,8 @@ public final class Installer {
                     if (e.isDirectory() || !e.getName().startsWith(root)) continue;
                     String n = e.getName().substring(root.length());
                     if (n.startsWith(".git/") || n.startsWith("node_modules/") || n.startsWith("__MACOSX/")) continue;
+                    if (!manifest.equals("manifest.json") && n.equals("manifest.json")) continue;
+                    if (n.equals(manifest)) n = "manifest.json";
                     File f = new File(files, n);
                     if (n.contains("\\") || Arrays.asList(n.split("/")).contains("..") || !f.getCanonicalPath().startsWith(base)) throw new IOException("It has a file with an unsafe name");
                     File parent = f.getParentFile();

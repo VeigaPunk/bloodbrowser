@@ -258,7 +258,9 @@ public final class Tab extends Session {
     @Override
     void tool(Frame f, JSONObject m) {
         super.tool(f, m);
-        if (Json.str(m, "what").equals("page") && f.parent.isEmpty()) {
+        if (!f.parent.isEmpty()) return;
+        if (m.has("title")) titled(Json.str(m, "title"));
+        if (Json.str(m, "what").equals("page")) {
             icon = Json.str(m, "icon");
             theme = m.optInt("theme");
             changed();

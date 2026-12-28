@@ -907,7 +907,7 @@ public final class Extensions {
                 for (JSONObject k : Json.objects(r.optJSONArray("cookies"))) b.append(b.length() == 0 ? "" : "; ").append(Json.str(k, "name")).append('=').append(Json.str(k, "value"));
                 return b.length() == 0 ? null : b.toString();
             }).exceptionally(x -> null);
-        }).thenAccept(cookie -> browser.io.execute(() -> Net.stream(request, (String) cookie, allowed, f.live, tell)));
+        }).thenAccept(cookie -> browser.io.execute(() -> Net.stream(request, cookie, allowed, f.live, tell)));
     }
 
     private void stopFetch(String key) {
@@ -1351,12 +1351,12 @@ public final class Extensions {
                 return Json.put(r, "error", String.valueOf(y.getMessage()));
             }));
         }
-        return CompletableFuture.allOf(runs.toArray(new CompletableFuture[0])).thenApply(x -> {
+        return CompletableFuture.allOf(runs.toArray(new CompletableFuture<?>[0])).thenApply(x -> {
             JSONArray list = new JSONArray();
             for (CompletableFuture<JSONObject> r : runs) list.put(r.join());
             // One frame: its failure is the call's. Among several the rest still count.
             if (runs.size() == 1 && list.optJSONObject(0).has("error")) throw new Refused(list.optJSONObject(0).optString("error"));
-            return (Object) (css ? JSONObject.NULL : list);
+            return css ? JSONObject.NULL : list;
         });
     }
 
