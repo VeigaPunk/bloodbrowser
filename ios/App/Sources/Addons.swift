@@ -86,10 +86,12 @@ final class Addons: NSObject, ObservableObject {
                 try data.write(to: f)
             }
         }.value
+        Addons.log.notice("wrote \(p.files.count) files")
         let old = all.first { $0.id == p.id }?.record.version
         if let s = p.script { return Candidate(package: p, staging: staging, icon: nil, can: Words.grants(permissions: [], hosts: s.patterns), cannot: s.missing, replaces: old) }
         do {
             let e = try await WKWebExtension(resourceBaseURL: staging)
+            Addons.log.notice("WebKit has read it")
             let hosts = e.allRequestedMatchPatterns.map(\.string)
             let asks = e.requestedPermissions.map(\.rawValue)
             return Candidate(package: p, staging: staging, icon: e.icon(for: CGSize(width: 48, height: 48)), can: Words.grants(permissions: asks, hosts: hosts), cannot: Words.missing(e.manifest), replaces: old)

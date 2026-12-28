@@ -209,7 +209,7 @@ final class Browser: NSObject, ObservableObject {
     static let get: Sources.Get = { url in
         let started = Date()
         let (data, response) = try await session.data(from: url)
-        Addons.log.info("\(url.host ?? "", privacy: .public) gave \(data.count) bytes in \(Date().timeIntervalSince(started)) s")
+        Addons.log.notice("\(url.host ?? "", privacy: .public) gave \(data.count) bytes in \(Date().timeIntervalSince(started)) s")
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
             throw Trouble(status == 404 ? "There is nothing at \(url.host ?? "that address") under this name" : "\(url.host ?? "The site") answered with an error (\(status))")
         }
@@ -231,9 +231,9 @@ final class Browser: NSObject, ObservableObject {
         getting = Task {
             do {
                 let package = try await Task.detached(operation: make).value
-                Addons.log.info("unpacked \(package.name, privacy: .public), \(package.files.count) files")
+                Addons.log.notice("unpacked \(package.name, privacy: .public), \(package.files.count) files")
                 let c = try await addons.stage(package)
-                Addons.log.info("looked at \(package.name, privacy: .public)")
+                Addons.log.notice("looked at \(package.name, privacy: .public)")
                 if Task.isCancelled { return }
                 getting = nil
                 place = .offer(c)
