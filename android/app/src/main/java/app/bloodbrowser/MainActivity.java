@@ -13,6 +13,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -95,6 +96,13 @@ public final class MainActivity extends Activity implements PageView.Host {
     private Consumer<List<Uri>> picked;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        Configuration look = App.of(base).look();
+        if (look != null) applyOverrideConfiguration(look);
+    }
+
+    @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         app = App.of(this);
@@ -166,7 +174,7 @@ public final class MainActivity extends Activity implements PageView.Host {
     protected void onDestroy() {
         if (app.relay.screen == this) app.relay.screen = null;
         page.show(null);
-        if (web != null) web.context.setBaseContext(app);
+        if (web != null) web.context.setBaseContext(app.themed());
         super.onDestroy();
     }
 
@@ -187,8 +195,11 @@ public final class MainActivity extends Activity implements PageView.Host {
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         // Colors were read when the views were made.
-        int night = c.uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        if (night != lastNight) recreate();
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        if (night != lastNight) {
+            app.applyTheme();
+            recreate();
+        }
     }
 
     private int lastNight;
@@ -390,7 +401,7 @@ public final class MainActivity extends Activity implements PageView.Host {
         if (web != w) {
             if (web != null) {
                 stage.removeView(web.view);
-                web.context.setBaseContext(app);
+                web.context.setBaseContext(app.themed());
             }
             web = w;
             if (w != null) {

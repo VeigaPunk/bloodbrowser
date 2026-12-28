@@ -147,6 +147,12 @@ public final class CoreTest implements Browser.Listener {
         Tab a = t.open(SITE + "/page");
         check(a.title().equals("Fixture"), "a page has its title: " + a.title());
         check(js(a, "Intl.DateTimeFormat().resolvedOptions().timeZone+new Date(0).getHours()").equals("America/Sao_Paulo21"), "the time is local: " + js(a, "String(new Date(0))"));
+        String scheme = "String(matchMedia('(prefers-color-scheme: dark)').matches)";
+        check(js(a, scheme).equals("false"), "pages are light unless told");
+        t.browser.setDark(true);
+        untilJs(a, scheme + "==='true'", "pages are told to prefer dark");
+        t.browser.setDark(false);
+        untilJs(a, scheme + "==='false'", "and light again");
         byte[][] last = new byte[1][];
         int[] count = new int[1];
         JSONObject[] field = new JSONObject[1], list = new JSONObject[1];

@@ -426,6 +426,20 @@ public final class Browser {
         t.changed();
     }
 
+    volatile boolean dark;
+
+    /** Whether pages are told that their reader prefers dark colors. */
+    public void setDark(boolean on) {
+        loop.execute(() -> {
+            if (dark == on) return;
+            dark = on;
+            for (Session s : new ArrayList<>(sessions.values())) {
+                s.scheme();
+                s.busy();
+            }
+        });
+    }
+
     /** The size every page is laid out for, in CSS pixels, and device pixels to each. */
     public void resize(int width, int height, double scale) {
         loop.execute(() -> {

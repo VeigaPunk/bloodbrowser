@@ -3,9 +3,15 @@ package app.bloodbrowser;
 import android.app.Application;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.UiModeManager;
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.content.res.Resources;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.ContextThemeWrapper;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -44,6 +50,46 @@ public final class App extends Application {
         n.createNotificationChannel(new NotificationChannel(CHANNEL, "Extensions and downloads", NotificationManager.IMPORTANCE_DEFAULT));
         n.createNotificationChannel(new NotificationChannel(WORKING, "Working in the background", NotificationManager.IMPORTANCE_LOW));
         agent = new Agent(this);
+        applyTheme();
+    }
+
+    /* Dark unless the user says otherwise: "dark", "light" or "system". */
+
+    String theme() {
+        return settings().getString("theme", "dark");
+    }
+
+    /** Whether the app is dark now, given what the device is set to. */
+    boolean isDark() {
+        String t = theme();
+        return t.equals("system") ? (Resources.getSystem().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES : t.equals("dark");
+    }
+
+    /** What a context needs laid over the device's settings to look as the user chose; null for nothing. */
+    Configuration look() {
+        String t = theme();
+        if (t.equals("system")) return null;
+        Configuration c = new Configuration();
+        c.uiMode = t.equals("dark") ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        return c;
+    }
+
+    /** The app's context in the chosen colors, for views that outlive a window. */
+    Context themed() {
+        ContextThemeWrapper c = new ContextThemeWrapper(this, R.style.Blood);
+        Configuration look = look();
+        if (look != null) c.applyOverrideConfiguration(look);
+        return c;
+    }
+
+    /** Applies the choice to everything that is open; windows redraw themselves. */
+    void applyTheme() {
+        // From Android 12 the system knows it too, and shows the app's first frame in it.
+        if (Build.VERSION.SDK_INT >= 31) {
+            String t = theme();
+            getSystemService(UiModeManager.class).setApplicationNightMode(t.equals("system") ? UiModeManager.MODE_NIGHT_AUTO : t.equals("dark") ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO);
+        }
+        if (browser != null) browser.setDark(isDark());
     }
 
     SharedPreferences settings() {
@@ -60,6 +106,7 @@ public final class App extends Application {
                 Browser b = new Browser(new Browser.Setup(engine.dir, "./blood", engine.env, List.of(), new File(getFilesDir(), "browser"),
                         Locale.getDefault().toLanguageTag(), engine.zone), relay);
                 b.setVideo(this::isVideo);
+                b.setDark(isDark());
                 browser = b;
                 b.start().whenComplete((v, x) -> { if (x != null) started.completeExceptionally(x); else started.complete(null); });
             } catch (Exception e) {

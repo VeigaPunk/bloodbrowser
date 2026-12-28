@@ -269,6 +269,15 @@ final class Menus {
             d.dismiss();
             settings();
         }).show()));
+        String[] looks = {"dark", "light", "system"}, words = {"Dark", "Light", "Same as the device"};
+        int look = java.util.Arrays.asList(looks).indexOf(a.app.theme());
+        l.addView(item(s, R.drawable.ic_theme, "Colors", words[look] + ", for the app and for pages that have them", () -> new AlertDialog.Builder(a).setTitle("Colors").setSingleChoiceItems(words, look, (d, i) -> {
+            d.dismiss();
+            if (i == look) return;
+            a.app.settings().edit().putString("theme", looks[i]).apply();
+            a.app.applyTheme();
+            a.recreate();
+        }).show()));
         l.addView(check(R.drawable.ic_play, "Video sites in Chromium", "Blood has no video or sound, so YouTube and others open in Android's own Chromium", a.app.settings().getBoolean("video", true),
                 on -> a.app.settings().edit().putBoolean("video", on).apply()));
         l.addView(check(R.drawable.ic_pause, "Keep playing in the background", "For Chromium tabs opened from now on", a.app.settings().getBoolean("background", true),

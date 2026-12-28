@@ -62,9 +62,10 @@ final class WebTab implements Tab.Outside {
     WebTab(App app, Tab tab) {
         this.app = app;
         this.tab = tab;
-        context = new MutableContextWrapper(app);
+        context = new MutableContextWrapper(app.themed());
         view = new Page(context);
         view.stays = app.settings().getBoolean("background", true);
+        view.setBackgroundColor(context.getColor(R.color.surface));
         WebSettings s = view.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
