@@ -1,0 +1,29 @@
+# Publishes the signed APK that waits on the dist branch as a GitHub release.
+# Run it by hand: Actions, Release, Run workflow.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version, as in android/app/build.gradle
+        default: '0.1.0'
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          grep -q "versionName '$VERSION'" android/app/build.gradle
+          git fetch -q --depth 1 origin dist
+          git show FETCH_HEAD:blood-browser.apk > "blood-browser-$VERSION.apk"
+          # The notes name the file they were written for.
+          grep -q "$(sha256sum "blood-browser-$VERSION.apk" | cut -d' ' -f1)" "docs/releases/$VERSION.md"
+          gh release create "v$VERSION" "blood-browser-$VERSION.apk" --target "$GITHUB_SHA" \
+            --title "Blood Browser for Android $VERSION" --notes-file "docs/releases/$VERSION.md"
