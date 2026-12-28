@@ -324,13 +324,13 @@
   };
   const base64ToBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
-  if (page && config.hosts.length) {
+  if (config.script || (page && config.hosts.length)) {
     const native = g.fetch.bind(g);
     const allowed = (url) => /^https?:$/.test(url.protocol) && url.origin !== location.origin
       && config.hosts.some((h) => new RegExp(h).test(url.href.split("#")[0]));
-    g.fetch = async function fetch(input, init) {
+    const bridged = async function fetch(input, init) {
       const request = new Request(input, init);
-      if (!allowed(new URL(request.url))) return native(input, init);
+      if (!config.script && !allowed(new URL(request.url))) return native(input, init);
       const signal = init?.signal ?? request.signal;
       const aborted = () => signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
       if (signal?.aborted) throw aborted();
@@ -354,9 +354,12 @@
           if (m.data) out.enqueue(base64ToBytes(m.data));
           if (m.done) { end(); try { out.close(); } catch {} }
         });
-        send("_fetch", [key, { url: request.url, method: request.method, headers: [...request.headers], body, credentials: request.credentials, redirect: request.redirect }]);
+        send("_fetch", [key, { url: request.url, method: request.method, headers: config.script ? [...new Map([...request.headers, ...Object.entries(init?.headers ?? {}).map(([k, v]) => [k.toLowerCase(), String(v)])])] : [...request.headers], body, credentials: request.credentials, redirect: request.redirect }]);
       });
     };
+    // A user script asks for it by name; an extension's page finds it in place of its own.
+    if (config.script) chrome.gm = { fetch: bridged, call, onMenu: event("gm.onMenu") };
+    else g.fetch = bridged;
   }
 
   if (kind === "background") {
