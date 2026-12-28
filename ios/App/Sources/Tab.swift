@@ -67,6 +67,7 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         w.allowsLinkPreview = true
         w.isFindInteractionEnabled = true
         w.isInspectable = true
+        // Dark until the first page is there. After that a page without colors of its own gets the white it was written for.
         w.isOpaque = false
         w.backgroundColor = UIColor(Look.surface)
         w.accessibilityIdentifier = "page"
@@ -181,9 +182,9 @@ extension Tab: WKNavigationDelegate {
     func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { browser.downloads.take(download) }
     func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { browser.downloads.take(download) }
 
-    func webView(_ w: WKWebView, didStartProvisionalNavigation _: WKNavigation!) { failure = nil }
-
     func webView(_ w: WKWebView, didCommit _: WKNavigation!) {
+        failure = nil
+        w.isOpaque = true
         commands = [:]
         browser.save()
     }

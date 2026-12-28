@@ -103,8 +103,8 @@ final class BloodBrowserUITests: XCTestCase {
         }
         shot("07-saved")
 
-        // Words are searched for, and what isn't there says so.
-        go("http://localhost:1/")
+        // What isn't there says so.
+        go("http://localhost:8766/")
         see("This page didn't load")
         shot("08-failed")
         XCUIDevice.shared.press(.home)
@@ -126,7 +126,13 @@ final class BloodBrowserUITests: XCTestCase {
         button("Install").tap()
         see("Hello is ready")
         go(site + "/second.html")
-        see("Hello extension saw page 1")
+        if !some("Hello extension saw page 1").waitForExistence(timeout: 30) {
+            shot("11-no-extension")
+            button("Extensions and scripts").tap()
+            button("About Hello").tap()
+            shot("11-about")
+            XCTFail("the extension didn't change the page")
+        }
         shot("11-extension-at-work")
         button("Extensions and scripts").tap()
         shot("12-list")
@@ -163,7 +169,6 @@ final class BloodBrowserUITests: XCTestCase {
         button("Menu").tap()
         button("Start over").tap()
         see("Gold starts over")
-        button("Menu").tap()
         button("Reload").tap()
         see("Gold visit 1, 200, answered")
 

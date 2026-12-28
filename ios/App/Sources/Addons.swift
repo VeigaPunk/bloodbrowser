@@ -67,10 +67,11 @@ final class Addons: NSObject, ObservableObject {
         try? FileManager.default.removeItem(at: home.appendingPathComponent("staging"))
         let folders = (try? FileManager.default.contentsOfDirectory(at: home, includingPropertiesForKeys: nil)) ?? []
         all = folders.compactMap { f in Disk.read(Addon.Record.self, f.appendingPathComponent("record.json")).map { Addon($0, f) } }.sorted { $0.record.name.lowercased() < $1.record.name.lowercased() }
+        // First, since putting scripts in clears what was there.
+        browser.scripts.refresh()
         for a in all where !a.isScript {
             if a.record.enabled { _ = try? await load(a) } else { a.icon = (try? await WKWebExtension(resourceBaseURL: a.files))?.icon(for: CGSize(width: 48, height: 48)) }
         }
-        browser.scripts.refresh()
     }
 
     /// Unpacks a package beside the installed ones and lets WebKit look at it.

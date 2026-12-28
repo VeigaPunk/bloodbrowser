@@ -272,6 +272,9 @@ private struct AboutSheet: View {
             Toggle(isOn: Binding(get: { a.record.enabled }, set: { browser.addons.enable(a, $0) })) { Head(name: a.record.name, more: a.record.version, icon: a.icon, script: a.isScript) }
                 .padding(.trailing, 20).accessibilityLabel(a.record.name)
             Facts(details: a.record.details, can: can, cannot: cannot, source: a.record.source)
+            if let e = a.context?.errors, !e.isEmpty {
+                Text("WebKit reports: " + Set(e.map(\.localizedDescription)).sorted().joined(separator: " ")).font(.footnote).foregroundStyle(Look.muted).textSelection(.enabled).padding(.horizontal, 20).padding(.bottom, 8)
+            }
             ForEach(tab.commands[a.id] ?? []) { c in RowButton(c.title, symbol: "play") { browser.close { browser.scripts.run(c, of: a, in: tab) } } }
             if let context = a.context {
                 ForEach(context.commands, id: \.id) { c in RowButton(c.title, symbol: "play") { browser.close { context.performCommand(c) } } }
