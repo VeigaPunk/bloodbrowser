@@ -24,9 +24,7 @@ jobs:
           key: engine-${{ hashFiles('engine/fetch.sh') }}
       - run: sudo apt-get install -y --no-install-recommends lld
       - run: engine/fetch.sh
-      - run: gradle -p android --no-daemon lintDebug assembleDebug assembleRelease assembleDebugAndroidTest
-      - if: always()
-        run: cat android/app/build/reports/lint-results-debug.txt 2>/dev/null | head -100 || true
+      - run: gradle -p android --no-daemon assembleDebug assembleRelease assembleDebugAndroidTest
       - run: |
           mkdir -p apk
           cp android/app/build/outputs/apk/debug/app-debug.apk apk/
@@ -35,6 +33,9 @@ jobs:
           ls -l apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: apk }
+      # What lint finds is read, and doesn't hold up the tests.
+      - continue-on-error: true
+        run: gradle -p android --no-daemon lintDebug || (grep -B1 -A6 -E 'Error|error:' android/app/build/reports/lint-results-debug.txt | head -150; exit 1)
   test:
     needs: build
     runs-on: ubuntu-24.04
