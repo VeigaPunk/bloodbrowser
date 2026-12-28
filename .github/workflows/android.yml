@@ -69,7 +69,8 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: android/test.sh results
+          # An emulator that dies leaves adb waiting for it for ever.
+          script: timeout 1500 android/test.sh results
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'results-${{ matrix.api }}', path: results }

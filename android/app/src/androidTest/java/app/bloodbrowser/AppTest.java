@@ -88,6 +88,8 @@ public class AppTest {
             if (wait != null) wait.click();
         }
         assertNotNull("the toolbar", d.wait(Until.findObject(By.desc("Address")), 15000));
+        // Android's opening picture can still lie over the app, and it takes the taps meant for what is under it.
+        for (int i = 0; i < 25 && shell("dumpsys window windows").contains("Splash Screen app.bloodbrowser"); i++) Thread.sleep(200);
     }
 
     @After
@@ -126,6 +128,18 @@ public class AppTest {
         d.waitForIdle(800);
     }
 
+    /** Taps what opens something, again if an emulator swallowed the tap, and gives what opened. */
+    private UiObject2 opens(BySelector button, BySelector opened) {
+        for (int i = 0; i < 3; i++) {
+            UiObject2 b = i == 0 ? find(button) : d.findObject(button);
+            if (b != null) b.click();
+            UiObject2 o = d.wait(Until.findObject(opened), 6000);
+            if (o != null) return o;
+            Log.i(LOG, "tapped " + button + " again");
+        }
+        return find(opened);
+    }
+
     private Tab tab() throws Exception {
         return get(app.browser.active());
     }
@@ -153,8 +167,7 @@ public class AppTest {
     }
 
     private Extension install(String from) throws Exception {
-        tap(By.text("Add an extension"));
-        find(By.clazz("android.widget.EditText")).setText(from);
+        opens(By.text("Add an extension"), By.clazz("android.widget.EditText")).setText(from);
         shot(from.replaceAll(".*/", "") + "-1-add");
         tap(By.text("Get it"));
         find(By.text("Install this?"));
