@@ -7,6 +7,8 @@ mkdir -p "$out"
 apk=${APK_DIR:-apk}
 adb install -r -g "$apk/app-debug.apk"
 adb install -r "$apk/app-debug-androidTest.apk"
+# An emulator's launcher that hangs would otherwise put its question over the app.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -G 16M
 adb logcat -c
 

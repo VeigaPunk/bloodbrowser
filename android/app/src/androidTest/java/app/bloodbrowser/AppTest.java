@@ -82,6 +82,11 @@ public class AppTest {
         in.getTargetContext().startActivity(new Intent(in.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         app.start().get(40, TimeUnit.SECONDS);
         get(app.browser.open("about:blank", true));
+        // An emulator's own apps sometimes hang, and Android asks about them over everything else.
+        for (int i = 0; i < 3 && !d.wait(Until.hasObject(By.desc("Address")), 5000); i++) {
+            UiObject2 wait = d.findObject(By.text("Wait"));
+            if (wait != null) wait.click();
+        }
         assertNotNull("the toolbar", d.wait(Until.findObject(By.desc("Address")), 15000));
     }
 
