@@ -383,7 +383,13 @@ public class AppTest {
     @Test
     public void c2_youtube() throws Exception {
         install("https://raw.githubusercontent.com/AdguardTeam/userscripts/47921c64d49d1f7cf2c6d2b2ad7ae64f0ab34d2a/youtubeBackgroundPlay/youtube-background-play.user.js");
-        go("https://m.youtube.com/watch?v=aqz-KE-bpKQ");
+        try {
+            go("https://m.youtube.com/watch?v=aqz-KE-bpKQ");
+        } catch (AssertionError e) {
+            // Google sometimes turns a data center away before YouTube is even reached.
+            org.junit.Assume.assumeFalse("Google turns this computer away before YouTube", tab().url().contains("google.com/sorry"));
+            throw e;
+        }
         until("YouTube in Chromium", 20, () -> tab().isChromium());
         WebTab w = web();
         Thread.sleep(8000);
