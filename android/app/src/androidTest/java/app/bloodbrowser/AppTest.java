@@ -132,7 +132,12 @@ public class AppTest {
 
     /** Types an address where a person would. */
     private void go(String address) throws Exception {
-        tap(By.desc("Address"));
+        // A tap that an emulator swallowed while a tab was opening is made again.
+        for (int i = 0; i < 3; i++) {
+            tap(By.desc("Address"));
+            if (d.wait(Until.hasObject(By.clazz("android.widget.EditText")), 6000)) break;
+            Log.i(LOG, "the address field didn't open at try " + (i + 1));
+        }
         find(By.clazz("android.widget.EditText")).setText(address);
         d.pressEnter();
         try {

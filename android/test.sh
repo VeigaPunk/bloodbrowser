@@ -62,7 +62,10 @@ print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else prin
   adb logcat -d > "$out/release-logcat.txt"
   echo "release apk: engine processes $(adb shell ps -A | grep -c blood), menu at '$at', title $(grep -o 'text="Example Domain"' "$out/release-menu.xml" | head -1)"
   grep -q 'text="Example Domain"' "$out/release-menu.xml" || release=1
-  grep 'FATAL EXCEPTION' -A12 "$out/release-logcat.txt" | cut -c1-300 && release=1
+  if grep -q 'FATAL EXCEPTION' "$out/release-logcat.txt"; then
+    grep 'FATAL EXCEPTION' -A12 "$out/release-logcat.txt" | cut -c1-300
+    release=1
+  fi
   grep -E 'app\.bloodbrowser|Blood' "$out/release-logcat.txt" | grep -v 'avc:' | tail -300 > "$out/release-log.txt"
   rm -f "$out/release-logcat.txt"
   echo "release apk: $([ $release = 0 ] && echo works || echo FAILED)"
