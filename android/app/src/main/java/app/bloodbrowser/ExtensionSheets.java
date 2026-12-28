@@ -71,16 +71,16 @@ final class ExtensionSheets {
             l.addView(r);
         }
         LinearLayout b = Ui.row(a);
-        b.addView(Ui.button(a, "Add from a link", true, v -> {
+        b.addView(Ui.fit(Ui.button(a, "Add from a link", true, v -> {
             s.close();
             add();
-        }), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        })), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.WRAP, 1);
         p.setMarginStart(a.dp(10));
-        b.addView(Ui.button(a, "Add from a file", false, v -> {
+        b.addView(Ui.fit(Ui.button(a, "Add from a file", false, v -> {
             s.close();
             choose();
-        }), p);
+        })), p);
         l.addView(b, Ui.wide(a, 12, 20));
     }
 
@@ -228,17 +228,17 @@ final class ExtensionSheets {
         l.addView(head(e, c.replaces == null ? e.version() : c.replaces + " → " + e.version()));
         about(l, e);
         LinearLayout b = Ui.row(a);
-        b.addView(Ui.button(a, "Cancel", false, v -> s.close()), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        b.addView(Ui.fit(Ui.button(a, "Cancel", false, v -> s.close())), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.WRAP, 1);
         p.setMarginStart(a.dp(10));
-        b.addView(Ui.button(a, c.replaces == null ? "Install" : "Update", true, v -> {
+        b.addView(Ui.fit(Ui.button(a, c.replaces == null ? "Install" : "Update", true, v -> {
             done[0] = true;
             s.close();
             App.main(all.install(c), got -> a.toast(got.name() + " is ready", got.hasAction() ? "Open" : got.isScript() ? null : "Show", () -> {
                 if (got.hasAction()) all.click(got);
                 else details(got);
             }), x -> a.toast("It couldn't be installed: " + x.getMessage()));
-        }), p);
+        })), p);
         LinearLayout.LayoutParams bottom = Ui.wide(a, 20, 20);
         bottom.bottomMargin = a.dp(16);
         s.panel.addView(b, bottom);

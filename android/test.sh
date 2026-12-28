@@ -9,7 +9,6 @@ adb install -r -g "$apk/app-debug.apk"
 adb install -r "$apk/app-debug-androidTest.apk"
 adb logcat -G 16M
 adb logcat -c
-shots=/sdcard/Android/data/app.bloodbrowser/files/shots
 
 timeout 1200 adb shell am instrument -w -e notClass app.bloodbrowser.AppTest#e1_agentAccess app.bloodbrowser.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/tests.txt"
 
@@ -23,11 +22,12 @@ adb forward tcp:9222 tcp:9222
 adb forward tcp:9223 tcp:9223
 (cd android/agent && npm install --no-audit --no-fund >/dev/null && timeout 90 node check.mjs "$token" "$PWD/../../$out") 2>&1 | tee "$out/agent.txt"
 agent=${PIPESTATUS[0]}
-adb shell touch "$shots/done"
+adb shell run-as app.bloodbrowser touch files/shots/done
 wait
 cat "$out/agent-test.txt"
 
-adb pull "$shots" "$out/" >/dev/null
+adb exec-out run-as app.bloodbrowser tar -cf - -C files shots | tar -xf - -C "$out"
+rm -f "$out/shots/done"
 adb logcat -d > "$out/logcat.txt"
 for f in browser/engine.log agent.log; do adb shell run-as app.bloodbrowser cat "files/$f" > "$out/$(basename "$f")" 2>/dev/null; done
 # What the app and its engines said, short enough to read in the run's own log.

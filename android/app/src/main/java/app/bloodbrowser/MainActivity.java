@@ -330,8 +330,8 @@ public final class MainActivity extends Activity implements PageView.Host {
     private void fillStart() {
         startList.removeAllViews();
         LinearLayout actions = Ui.row(this);
-        TextView link = Ui.button(this, "Add an extension", false, v -> new ExtensionSheets(this).add());
-        TextView file = Ui.button(this, "Add a script", false, v -> new ExtensionSheets(this).choose());
+        TextView link = Ui.fit(Ui.button(this, "Add an extension", false, v -> new ExtensionSheets(this).add()));
+        TextView file = Ui.fit(Ui.button(this, "Add a script", false, v -> new ExtensionSheets(this).choose()));
         actions.addView(link, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.WRAP, 1);
         p.setMarginStart(dp(10));
@@ -448,7 +448,7 @@ public final class MainActivity extends Activity implements PageView.Host {
             place();
             return;
         }
-        address.setText(blank ? "Search or type an address" : host(url));
+        address.setText(blank ? getResources().getConfiguration().screenWidthDp < 380 ? "Search" : "Search or type an address" : host(url));
         address.setTextColor(getColor(blank ? R.color.muted : R.color.ink));
         boolean own = Uri.parse(url).getHost() != null && url.contains(".blood.invalid/");
         if (own) address.setText("Extension page");

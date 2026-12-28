@@ -45,6 +45,8 @@ The menu also reads a page as Markdown or text and saves it as a PDF or a pictur
 ## Good to know
 
 - Android 11 or later, 64-bit ARM or x86.
+- The app is dark unless you choose otherwise in **Menu › Settings › Colors**. Pages that have
+  dark colors of their own show them; a page that has none is left as its author made it.
 - The engine is young. Pages that need parts of the web it doesn't have look wrong or don't work;
   open those in Chromium from the menu. Its authors say that its TLS code is unaudited and that its
   page processes are not a security sandbox. Android's app sandbox is still around all of it.

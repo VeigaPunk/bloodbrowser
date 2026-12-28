@@ -11,7 +11,7 @@ const page = await browser.newPage();
 await page.goto(process.env.PAGE ?? 'https://example.com/');
 console.log('bloodwright:', page.url(), '|', await page.title());
 console.log('its text:', (await page.evaluate(() => document.body.innerText)).slice(0, 200).replace(/\s+/g, ' '));
-console.log('its heading:', await page.getByRole('heading').first().textContent({ timeout: 10000 }));
+console.log('its first paragraph:', (await page.locator('p').first().textContent({ timeout: 10000 })).slice(0, 80));
 await page.screenshot({ path: `${out}/bloodwright.png` });
 await browser.close();
 

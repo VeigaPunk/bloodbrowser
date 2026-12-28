@@ -53,7 +53,7 @@ final class WebTab implements Tab.Outside {
     final MutableContextWrapper context;
     private final App app;
     private final List<Runnable> scripts = new ArrayList<>();
-    private boolean loading, playing, held, ended;
+    private boolean loading, playing, held, ended, shown;
     private String error, icon = "";
     /** A video that fills the screen, and how to end it. */
     View full;
@@ -88,7 +88,7 @@ final class WebTab implements Tab.Outside {
     /** Tells pages whether dark is preferred. From Android 13 the view goes by its context's theme. */
     @SuppressWarnings("deprecation")
     void colors() {
-        view.setBackgroundColor(context.getColor(R.color.surface));
+        if (!shown) view.setBackgroundColor(context.getColor(R.color.surface));
         if (Build.VERSION.SDK_INT >= 33) return;
         view.getSettings().setForceDark(app.isDark() ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
         StartScripts.darkByThePageOnly(view.getSettings());
@@ -99,15 +99,29 @@ final class WebTab implements Tab.Outside {
         view.getSettings().setUserAgentString(tab.isDesktop() ? own.replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replace(" Mobile", "") : own);
     }
 
+    /**
+     * Scripts for a WebView too old to run them before a page's own (before version 89, on phones
+     * that get no updates). They run as soon as it tells of a new page, once in each.
+     */
+    private final List<String> late = new ArrayList<>();
+
+    private void runLate() {
+        for (int i = 0; i < late.size(); i++) {
+            view.evaluateJavascript("if(!window.__bloodRan" + i + "){Object.defineProperty(window,'__bloodRan" + i + "',{value:true});\n" + late.get(i) + "\n}", null);
+        }
+    }
+
     /** Takes over the scripts that are on now. They run from the next page on. */
     void renew(Runnable then) {
         App.main(app.browser.extensions.pageScripts(), list -> {
             if (ended) return;
             for (Runnable r : scripts) r.run();
             scripts.clear();
+            late.clear();
             for (String js : list) {
                 Runnable remove = StartScripts.add(view, js);
                 if (remove != null) scripts.add(remove);
+                else late.add(js);
             }
             if (then != null) then.run();
         }, x -> { if (then != null) then.run(); });
@@ -225,12 +239,22 @@ final class WebTab implements Tab.Outside {
             loading = true;
             error = null;
             icon = "";
+            runLate();
             tell();
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView v, String url) {
+            // The app's color was there for the wait. A page that names no background expects white under it.
+            shown = true;
+            v.setBackgroundColor(android.graphics.Color.WHITE);
+            runLate();
         }
 
         @Override
         public void onPageFinished(WebView v, String url) {
             loading = false;
+            runLate();
             v.evaluateJavascript("(document.querySelector('link[rel~=\"icon\"]')||{}).href||''", s -> {
                 icon = s == null ? "" : s.replaceAll("^\"|\"$", "");
                 tell();

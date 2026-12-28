@@ -44,10 +44,10 @@ final class Menus {
     }
 
     private View item(Sheet s, int icon, String title, String more, Runnable then) {
-        return Ui.item(a, icon, title, more, v -> {
+        return Ui.roomy(Ui.item(a, icon, title, more, v -> {
             s.close();
             then.run();
-        });
+        }));
     }
 
     void main() {
@@ -96,7 +96,7 @@ final class Menus {
     }
 
     private View check(int icon, String title, String more, boolean on, Turned then) {
-        return check(a, Ui.item(a, icon, title, more, null), on, then);
+        return check(a, Ui.roomy(Ui.item(a, icon, title, more, null)), on, then);
     }
 
     static View check(MainActivity a, LinearLayout row, boolean on, Turned then) {

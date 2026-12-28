@@ -63,7 +63,8 @@ public class AppTest {
             android.os.FileUtils.copy(clip, out);
             site.files.put("/clip.webm", out.toByteArray());
         }
-        shots = new File(in.getTargetContext().getExternalFilesDir(null), "shots");
+        // Inside the app, where a computer gets at them on every Android: adb shell run-as.
+        shots = new File(in.getTargetContext().getFilesDir(), "shots");
         shots.mkdirs();
         shell("pm grant app.bloodbrowser android.permission.POST_NOTIFICATIONS");
     }
@@ -91,6 +92,8 @@ public class AppTest {
 
     private void shot(String as) {
         d.waitForIdle(1500);
+        // A sheet that was just asked for is still on its way up.
+        android.os.SystemClock.sleep(600);
         d.takeScreenshot(new File(shots, as + ".png"));
     }
 
@@ -217,6 +220,10 @@ public class AppTest {
         PageView p = app.relay.screen.page;
         int y = 0;
         while (y < 400 && !get(tab().selectWord(40, y)).optString("text").equals("Extraordinary")) y += 5;
+        // A point between two lines selects the nearer one; a finger has to be on the word itself.
+        int to = y;
+        while (to < 400 && get(tab().selectWord(40, to + 5)).optString("text").equals("Extraordinary")) to += 5;
+        y = (y + to) / 2 - 3;
         tab().clearSelection();
         int[] where = new int[2];
         p.getLocationOnScreen(where);
@@ -252,9 +259,20 @@ public class AppTest {
     @Test
     public void b3_amazingAmazon() throws Exception {
         install("VeigaPunk/amazing-amazon");
-        go("https://www.amazon.com/s?k=usb+cable");
-        Thread.sleep(6000);
-        Log.i(LOG, "amazon " + tab().title() + " " + tab().error());
+        // A book, since books are what it is for.
+        go("https://www.amazon.com/dp/0131103628");
+        String[] page = {""};
+        try {
+            until("its buttons", 25, () -> (page[0] = text()).contains("LibGen Search"));
+        } catch (AssertionError e) {
+            Log.i(LOG, "amazon without the buttons: " + tab().title() + " | " + page[0].replaceAll("\\s+", " ").substring(0, Math.min(300, page[0].replaceAll("\\s+", " ").length())));
+            shot("amazing-amazon-4-page");
+            org.junit.Assume.assumeFalse("Amazon asks this computer whether it is a robot", page[0].matches("(?s).*(not a robot|characters you see|Continue shopping|automated access).*"));
+            throw e;
+        }
+        Log.i(LOG, "amazon " + tab().title() + ": LibGen Search is on the page");
+        get(tab().find("LibGen Search", false));
+        Thread.sleep(1500);
         shot("amazing-amazon-4-page");
     }
 
@@ -340,6 +358,17 @@ public class AppTest {
         Thread.sleep(8000);
         shot("youtube-page");
         Log.i(LOG, "youtube script " + inPage(w, "String(Object.getOwnPropertyDescriptor(document,'hidden')||Object.getOwnPropertyDescriptor(Document.prototype,'hidden').get)"));
+        assertTrue("the script is at work in the page", "true".equals(inPage(w, "!!Object.getOwnPropertyDescriptor(document,'hidden')")));
+        d.pressHome();
+        Thread.sleep(2500);
+        String away = inPage(w, "document.hidden+' '+document.visibilityState");
+        Log.i(LOG, "youtube, with the app left: " + away);
+        assertEquals("the page isn't told that it is out of sight", "\"false visible\"", away);
+        in.getTargetContext().startActivity(new Intent(in.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Thread.sleep(1500);
+        boolean wall = "true".equals(inPage(w, "/not a bot/i.test(document.body.innerText)"));
+        Log.i(LOG, "youtube asks this computer to sign in: " + wall);
+        org.junit.Assume.assumeFalse("YouTube plays nothing for a data center without a sign-in", wall);
         if (time(w) < 0.5) d.click(d.getDisplayWidth() / 2, d.getDisplayHeight() / 4);
         until("the video", 60, () -> time(w) > 2);
         shot("youtube-plays");

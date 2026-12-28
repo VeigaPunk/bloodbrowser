@@ -103,6 +103,8 @@ final class Ui {
         TextView t = text(c, label, 15, main ? R.color.on_accent : R.color.ink);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setGravity(Gravity.CENTER);
+        // The view's own least height: a text view forgets its when told to keep to one line.
+        t.setMinimumHeight(dp(c, 48));
         t.setMinHeight(dp(c, 48));
         t.setPadding(dp(c, 20), 0, dp(c, 20), 0);
         t.setBackground(press(c, round(c.getColor(main ? R.color.accent : R.color.field), dp(c, 24)), dp(c, 24)));
@@ -110,6 +112,36 @@ final class Ui {
         t.setFocusable(true);
         t.setAccessibilityDelegate(BUTTON);
         return t;
+    }
+
+    /** For a button that shares a row: its words stay on one line and get smaller before they are cut. */
+    static <T extends TextView> T fit(T t) {
+        Context c = t.getContext();
+        int pad = dp(c, 12);
+        t.setSingleLine();
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setPadding(pad, 0, pad, 0);
+        float full = t.getTextSize();
+        t.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> {
+            if (r - l == or - ol) return;
+            Paint p = new Paint(t.getPaint());
+            p.setTextSize(full);
+            float room = r - l - 2f * pad, need = p.measureText(t.getText().toString());
+            float size = need > room && room > 0 ? Math.max(full * 0.8f, full * room / need) : full;
+            if (size != t.getTextSize()) t.post(() -> t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size));
+        });
+        return t;
+    }
+
+    /** Lets a row's title take a second line where the screen is narrow. */
+    static <T extends ViewGroup> T roomy(T row) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            if (row.getChildAt(i) instanceof LinearLayout words && words.getChildCount() > 0 && words.getChildAt(0) instanceof TextView t) {
+                t.setSingleLine(false);
+                t.setMaxLines(2);
+            }
+        }
+        return row;
     }
 
     static final View.AccessibilityDelegate BUTTON = new View.AccessibilityDelegate() {
