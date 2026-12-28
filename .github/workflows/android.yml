@@ -35,7 +35,7 @@ jobs:
         with: { name: apk, path: apk }
       # What lint finds is read, and doesn't hold up the tests.
       - continue-on-error: true
-        run: gradle -p android --no-daemon lintDebug || (grep -B1 -A6 -E 'Error|error:' android/app/build/reports/lint-results-debug.txt | head -150; exit 1)
+        run: gradle -p android --no-daemon -q lintDebug; code=$?; grep -E '(Error|Warning):' android/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt | sed 's#.*/android/app/src/##' | cut -c1-260; exit $code
   test:
     needs: build
     runs-on: ubuntu-24.04
