@@ -10,5 +10,7 @@
     <color name="on_accent">#FFFFFF</color>
     <color name="scrim">#66000000</color>
     <bool name="light_bars">true</bool>
+    <!-- Before Android 12 the system can't know that the app is dark by its own choice. -->
+    <color name="start">#111114</color>
     <color name="launcher">#B1102B</color>
 </resources>

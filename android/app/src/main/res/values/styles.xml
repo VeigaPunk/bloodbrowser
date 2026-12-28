@@ -14,6 +14,10 @@
         <item name="android:alertDialogTheme">@style/Blood.Dialog</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <!-- What Android shows while the app starts. -->
+    <style name="Blood.Start">
+        <item name="android:windowBackground">@color/start</item>
+    </style>
     <style name="Blood.Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">@color/accent</item>
     </style>

@@ -104,6 +104,7 @@ public final class MainActivity extends Activity implements PageView.Host {
 
     @Override
     protected void onCreate(Bundle saved) {
+        setTheme(R.style.Blood);
         super.onCreate(saved);
         app = App.of(this);
         app.relay.screen = this;
