@@ -282,10 +282,51 @@
         ...all("notifications", "onClicked onClosed onButtonClicked onPermissionLevelChanged"),
       };
     }
+    if (permitted("offscreen")) {
+      chrome.offscreen = {
+        ...methods("offscreen", "createDocument closeDocument hasDocument"),
+        Reason: Object.fromEntries("TESTING AUDIO_PLAYBACK IFRAME_SCRIPTING DOM_SCRAPING BLOBS DOM_PARSER USER_MEDIA DISPLAY_MEDIA WEB_RTC CLIPBOARD LOCAL_STORAGE WORKERS BATTERY_STATUS MATCH_MEDIA GEOLOCATION".split(" ").map((n) => [n, n])),
+      };
+    }
     if (permitted("cookies")) chrome.cookies = { ...methods("cookies", "get getAll set remove getAllCookieStores"), ...all("cookies", "onChanged") };
     if (permitted("downloads")) chrome.downloads = { ...methods("downloads", "download search cancel erase"), ...all("downloads", "onCreated onChanged onErased") };
     if (permitted("webNavigation")) {
       chrome.webNavigation = { ...methods("webNavigation", "getFrame getAllFrames"), ...all("webNavigation", "onBeforeNavigate onCommitted onDOMContentLoaded onCompleted onErrorOccurred onHistoryStateUpdated onReferenceFragmentUpdated onCreatedNavigationTarget") };
+    }
+    // Asked for and not here. The app says so where it lists what an extension can do; the names
+    // exist all the same, so that an extension which reads them at its start goes on with the rest.
+    // Their events never happen and their calls fail with a reason.
+    const absent = {
+      webRequest: ["handlerBehaviorChanged", "onBeforeRequest onBeforeSendHeaders onSendHeaders onHeadersReceived onAuthRequired onResponseStarted onBeforeRedirect onCompleted onErrorOccurred"],
+      declarativeNetRequest: ["updateDynamicRules getDynamicRules updateSessionRules getSessionRules updateEnabledRulesets getEnabledRulesets updateStaticRules getAvailableStaticRuleCount getMatchedRules isRegexSupported setExtensionActionOptions testMatchOutcome", "onRuleMatchedDebug"],
+      idle: ["queryState setDetectionInterval getAutoLockDelay", "onStateChanged"],
+      history: ["search getVisits addUrl deleteUrl deleteRange deleteAll", "onVisited onVisitRemoved"],
+      bookmarks: ["get getChildren getRecent getTree getSubTree search create move update remove removeTree", "onCreated onRemoved onChanged onMoved onChildrenReordered onImportBegan onImportEnded"],
+      topSites: ["get", ""],
+      management: ["getSelf getAll get setEnabled uninstallSelf getPermissionWarningByManifest", "onInstalled onUninstalled onEnabled onDisabled"],
+      identity: ["getAuthToken launchWebAuthFlow getProfileUserInfo removeCachedAuthToken clearAllCachedAuthTokens", "onSignInChanged"],
+      tts: ["speak stop pause resume isSpeaking getVoices", ""],
+      sessions: ["getRecentlyClosed getDevices restore", "onChanged"],
+      browsingData: ["remove removeCache removeCookies removeHistory removeLocalStorage settings", ""],
+      tabGroups: ["get query update move", "onCreated onUpdated onRemoved onMoved"],
+      proxy: ["", "onProxyError"],
+      privacy: ["", ""],
+      webAuthenticationProxy: ["", ""],
+      pageCapture: ["saveAsMHTML", ""],
+      tabCapture: ["capture getMediaStreamId getCapturedTabs", "onStatusChanged"],
+      desktopCapture: ["chooseDesktopMedia cancelChooseDesktopMedia", ""],
+      power: ["requestKeepAwake releaseKeepAwake", ""],
+      system: ["", ""],
+      fontSettings: ["getFont setFont clearFont getFontList", "onFontChanged"],
+      userScripts: ["register getScripts unregister update configureWorld", ""],
+    };
+    const asked = (space) => config.permissions.some((p) => p === space || p.startsWith(space + ".") || (space === "webRequest" || space === "declarativeNetRequest") && p.startsWith(space));
+    for (const [space, [calls, happenings]] of Object.entries(absent)) {
+      if (chrome[space] || !asked(space)) continue;
+      chrome[space] = { ...(calls ? methods(space, calls) : {}), ...(happenings ? all(space, happenings) : {}) };
+    }
+    if (manifest.omnibox && !chrome.omnibox) {
+      chrome.omnibox = { setDefaultSuggestion() {}, ...all("omnibox", "onInputStarted onInputChanged onInputEntered onInputCancelled onDeleteSuggestion") };
     }
     if (config.firefox) runtime.getBrowserInfo = () => Promise.resolve({ name: "Blood Browser", vendor: "Blood", version: config.version, buildID: "0" });
   }

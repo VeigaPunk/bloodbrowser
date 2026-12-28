@@ -269,7 +269,7 @@ public final class CoreTest implements Browser.Listener {
         Files.writeString(dir.resolve("manifest.json"), """
                 { // with a comment
                   "manifest_version": 3, "name": "__MSG_name__", "version": "1", "default_locale": "en",
-                  "permissions": ["storage", "tabs", "scripting", "alarms", "notifications", "cookies", "webNavigation", "activeTab", "contextMenus"],
+                  "permissions": ["storage", "tabs", "scripting", "alarms", "notifications", "cookies", "webNavigation", "activeTab", "contextMenus", "offscreen", "webRequest", "idle"],
                   "host_permissions": ["http://127.0.0.1/*"], "optional_host_permissions": ["https://example.org/*"],
                   "background": {"service_worker": "sw.js"}, "action": {"default_popup": "popup.html"},
                   "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"], "css": ["content.css"], "all_frames": true, "run_at": "document_start"},
@@ -286,6 +286,7 @@ public final class CoreTest implements Browser.Listener {
         Files.writeString(dir.resolve("sw.js"), """
                 importScripts("lib.js");
                 const log = [];
+                chrome.webRequest.onBeforeRequest.addListener(() => {}, { urls: ["<all_urls>"] });
                 chrome.runtime.onInstalled.addListener((d) => log.push("installed " + d.reason));
                 chrome.alarms.onAlarm.addListener((a) => log.push("alarm " + a.name));
                 chrome.tabs.onUpdated.addListener((id, c) => { if (c.status) log.push("tab " + c.status); });
@@ -310,6 +311,7 @@ public final class CoreTest implements Browser.Listener {
                 """);
         Files.writeString(dir.resolve("popup.html"), "<!doctype html><title>Popup</title><body>popup<script src=popup.js></script>");
         Files.writeString(dir.resolve("popup.js"), "window.ready = 1;");
+        Files.writeString(dir.resolve("off.html"), "<!doctype html><title>Off</title>");
         Extension e = t.install(zip(dir), "api.zip");
         check(e.name().equals("API test"), "the name is in the reader's language");
         Tab a = t.open(SITE + "/frames");
@@ -352,6 +354,9 @@ public final class CoreTest implements Browser.Listener {
         js(p, "chrome.cookies.set({url:'" + SITE + "/',name:'k',value:'v'})");
         check(js(p, "chrome.cookies.get({url:'" + SITE + "/',name:'k'}).then(c=>c?.value)").equals("v"), "cookies are set and read");
         check(js(p, "(async()=>{await chrome.scripting.registerContentScripts([{id:'r',matches:['http://127.0.0.1/*'],js:['main.js'],world:'MAIN'}]);return (await chrome.scripting.getRegisteredContentScripts()).length})()").equals("1"), "content scripts are registered");
+        check(js(p, "chrome.idle.queryState(60).catch(e=>e.message)").contains("not supported"), "an API that isn't here says so and breaks nothing: " + js(p, "chrome.idle.queryState(60).catch(e=>e.message)"));
+        check(js(p, "typeof chrome.bookmarks").equals("undefined"), "and is there only for those who asked");
+        check(js(p, "(async()=>{await chrome.offscreen.createDocument({url:'off.html',reasons:[chrome.offscreen.Reason.DOM_PARSER],justification:'test'});const had=await chrome.offscreen.hasDocument();await chrome.offscreen.closeDocument();return had+' '+await chrome.offscreen.hasDocument()})()").equals("true false"), "an offscreen document opens and closes");
         check(js(p, "chrome.i18n.getMessage('hi',['me'])+chrome.runtime.getManifest().name").equals("Hi meAPI test"), "messages take their words");
         p.close();
         until("closed", () -> t.page == null);
