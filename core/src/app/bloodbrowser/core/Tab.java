@@ -8,6 +8,17 @@ import java.util.concurrent.CompletableFuture;
 
 /** A tab. Without a page in the engine it still knows its address, and opens it when shown. */
 public final class Tab extends Session {
+    /** A tab's page outside the engine: the system's Chromium, for what the engine can't play. */
+    public interface Outside {
+        void load(String url);
+
+        void reload();
+
+        void stop();
+
+        void go(int steps);
+    }
+
     public final int id;
     volatile String url;
     volatile String title = "";
@@ -16,6 +27,8 @@ public final class Tab extends Session {
     volatile boolean loading, crashed, back, forward, desktop;
     volatile String error;
     int opener = -1;
+    private volatile boolean chromium;
+    private Outside outside;
     private final Set<String> allowed = new HashSet<>();
     String pending;
     boolean waking;
@@ -39,6 +52,8 @@ public final class Tab extends Session {
     public String error() { return error; }
     public boolean crashed() { return crashed; }
     public boolean isDesktop() { return desktop; }
+    /** Shown by the system's Chromium instead of the engine. */
+    public boolean isChromium() { return chromium; }
 
     @Override
     boolean desktop() {
@@ -48,6 +63,59 @@ public final class Tab extends Session {
     /** True for a tab whose page isn't in the engine now. */
     boolean asleep() {
         return session == null;
+    }
+
+    /** Moves the tab to the other browser at the same address. */
+    public void setChromium(boolean on) {
+        browser.loop.execute(() -> move(on, url));
+    }
+
+    void move(boolean on, String to) {
+        if (on == chromium) {
+            load(to);
+            return;
+        }
+        error = null;
+        icon = "";
+        theme = 0;
+        loading = back = forward = false;
+        if (on) browser.release(this);
+        chromium = on;
+        outside = null;
+        url = to;
+        if (on) browser.listener.tabsChanged();
+        load(to);
+        if (!on) browser.listener.tabsChanged();
+    }
+
+    void recall(boolean on) {
+        chromium = on;
+    }
+
+    /** The view that shows a Chromium tab takes over; it's told where to go. */
+    public void outside(Outside view) {
+        browser.loop.execute(() -> {
+            outside = view;
+            if (view != null && chromium) view.load(url);
+        });
+    }
+
+    /** News of the page in that view. */
+    public void outsideChanged(String url, String title, String icon, boolean loading, boolean back, boolean forward, String error) {
+        browser.loop.execute(() -> {
+            if (!chromium) return;
+            boolean went = !url.equals(this.url), done = this.loading && !loading;
+            this.url = url;
+            this.title = title == null || title.equals(url) ? "" : title;
+            this.icon = icon == null ? "" : icon;
+            this.loading = loading;
+            this.back = back;
+            this.forward = forward;
+            this.error = error;
+            changed();
+            if (went) browser.extensions.tabUpdated(this, Json.obj("status", "loading", "url", url));
+            if (done) browser.extensions.tabUpdated(this, Json.obj("status", "complete"));
+        });
     }
 
     @Override
@@ -74,6 +142,17 @@ public final class Tab extends Session {
 
     void load(String to) {
         error = null;
+        if (!chromium && browser.plays(to)) {
+            move(true, to);
+            return;
+        }
+        if (chromium) {
+            url = to;
+            loading = true;
+            if (outside != null) outside.load(to);
+            changed();
+            return;
+        }
         if (session == null) {
             url = to;
             pending = to;
@@ -98,13 +177,18 @@ public final class Tab extends Session {
 
     public void reload() {
         browser.loop.execute(() -> {
-            if (session == null || error != null) load(url);
+            if (chromium && outside != null) outside.reload();
+            else if (session == null || error != null) load(url);
             else send("Page.reload");
         });
     }
 
     public void stop() {
         browser.loop.execute(() -> {
+            if (chromium) {
+                if (outside != null) outside.stop();
+                return;
+            }
             send("Page.stopLoading");
             stopped();
         });
@@ -112,6 +196,10 @@ public final class Tab extends Session {
 
     public void go(int steps) {
         browser.loop.execute(() -> {
+            if (chromium) {
+                if (outside != null) outside.go(steps);
+                return;
+            }
             if (error != null && steps < 0 && committed) {
                 error = null;
                 Frame f = top();
@@ -134,7 +222,11 @@ public final class Tab extends Session {
     public void setDesktop(boolean on) {
         browser.loop.execute(() -> {
             desktop = on;
-            if (session == null) return;
+            if (session == null) {
+                changed();
+                if (chromium && outside != null) outside.reload();
+                return;
+            }
             agent();
             int w = width;
             width = 0;
@@ -193,6 +285,11 @@ public final class Tab extends Session {
             changed();
             if (!(first && url.equals("about:blank"))) browser.extensions.tabUpdated(this, Json.obj("status", "loading", "url", url));
             history();
+            if (browser.plays(url)) {
+                String to = url;
+                browser.loop.execute(() -> move(true, to));
+                return;
+            }
         }
         browser.extensions.navigation("onCommitted", this, f, Json.obj("transitionType", "link", "transitionQualifiers", new org.json.JSONArray()));
     }

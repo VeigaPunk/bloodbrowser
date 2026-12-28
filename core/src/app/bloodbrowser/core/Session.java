@@ -578,10 +578,19 @@ public abstract class Session {
         ask(Json.str(list, "frame"), "chosen(" + list.optInt("key") + "," + Json.js(value) + ")");
     }
 
-    /** Replaces the text of the field in use from start to end. */
-    public void edit(String frame, int start, int end, String text) {
-        ask(frame, "edit(" + start + "," + end + "," + Json.js(text) + ")");
+    /** Replaces characters start to end of the field in use; n numbers the edits, and {@link Screen#field} tells which it has seen. */
+    public void edit(String frame, int start, int end, String text, int n) {
+        ask(frame, "range(" + start + "," + end + "," + n + ")");
+        if (!text.isEmpty()) type(text);
+        else if (end > start) key("Backspace", "Backspace", 8, null, 0);
     }
+
+    /** Scrolls the field in use into what the keyboard leaves of the screen. */
+    public void reveal() {
+        ask(null, "reveal()");
+    }
+
+    public int width() { return width; }
 
     private CompletableFuture<JSONObject> ask(String frame, String call) {
         return browser.on(() -> {

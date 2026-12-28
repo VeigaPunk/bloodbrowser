@@ -27,8 +27,9 @@
   const editable = (e) => !!e && ((isText(e) && !e.readOnly && !e.disabled) || e.isContentEditable);
   const box = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
 
+  let edits = 0;
   function field(e) {
-    const m = { what: "field", type: e.localName === "input" ? e.type : e.localName === "textarea" ? "textarea" : "editable", mode: e.inputMode ?? "", enter: e.enterKeyHint ?? "", rect: box(e.getBoundingClientRect()) };
+    const m = { edits, what: "field", type: e.localName === "input" ? e.type : e.localName === "textarea" ? "textarea" : "editable", mode: e.inputMode ?? "", enter: e.enterKeyHint ?? "", rect: box(e.getBoundingClientRect()) };
     if (isText(e)) {
       m.value = m.type === "password" ? "" : e.value;
       try { m.start = e.selectionStart; m.end = e.selectionEnd; } catch {}
@@ -43,7 +44,11 @@
     if (editable(e)) tell(field(e));
     else tell({ what: "blur" });
   }
+  let soon = 0;
+  const lookSoon = () => { clearTimeout(soon); soon = setTimeout(() => { if (editable(active())) look(); }, 60); };
   addEventListener("focusin", look, true);
+  for (const type of ["input", "keyup", "click"]) addEventListener(type, lookSoon, true);
+  document.addEventListener("selectionchange", lookSoon, true);
   addEventListener("focusout", () => setTimeout(() => { if (!editable(active())) tell({ what: "blur" }); }), true);
 
   // Lists and pickers that a browser draws outside the page.
@@ -180,6 +185,14 @@
       if (found) getSelection().getRangeAt(0)?.startContainer.parentElement?.scrollIntoView({ block: "center" });
       return { found, count };
     },
+    // What the keyboard is about to replace. The engine types the text itself, as a person would.
+    range(start, end, n) {
+      edits = n;
+      const e = active();
+      if (isText(e)) { try { e.setSelectionRange(start, end); } catch { if (start < end) e.select(); } }
+      return {};
+    },
+    reveal() { const e = active(); if (editable(e)) e.scrollIntoView({ block: "center" }); return {}; },
     chosen(key, value) {
       const e = lists.get(key);
       lists.delete(key);

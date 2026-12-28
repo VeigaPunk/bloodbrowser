@@ -18,6 +18,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -349,8 +350,29 @@ public final class Browser {
         return t;
     }
 
+    private volatile Predicate<String> video = u -> false;
+
+    /** Which addresses go to Chromium tabs by themselves. Without this none do. */
+    public void setVideo(Predicate<String> sites) {
+        video = sites;
+    }
+
+    boolean plays(String url) {
+        return url.startsWith("http") && video.test(url);
+    }
+
+    /** Closes the engine's page of a tab that goes on elsewhere. */
+    void release(Tab t) {
+        if (t.asleep()) return;
+        String target = t.target;
+        sessions.remove(t.session);
+        t.end();
+        cdp.send(null, "Target.closeTarget", "targetId", target);
+    }
+
     /** Gives a sleeping tab a page. */
     void wake(Tab t) {
+        if (t.isChromium()) return;
         if (cdp == null || t.session != null || expected.containsValue(t)) return;
         if (t.pending == null) t.pending = t.url;
         if (t.waking) return;
@@ -474,7 +496,7 @@ public final class Browser {
 
     private void write() {
         JSONArray list = new JSONArray();
-        for (Tab t : tabs) if (!t.url.startsWith("about:")) list.put(Json.obj("url", t.url, "title", t.title, "icon", t.icon, "desktop", t.desktop, "active", t == active));
+        for (Tab t : tabs) if (!t.url.startsWith("about:")) list.put(Json.obj("url", t.url, "title", t.title, "icon", t.icon, "desktop", t.desktop, "active", t == active, "chromium", t.isChromium()));
         byte[] bytes = Json.obj("tabs", list).toString().getBytes(StandardCharsets.UTF_8);
         try {
             Io.write(new File(setup.data, "tabs.json"), bytes);
@@ -490,6 +512,7 @@ public final class Browser {
                 t.title = Json.str(o, "title");
                 t.icon = Json.str(o, "icon");
                 t.desktop = o.optBoolean("desktop");
+                t.recall(o.optBoolean("chromium"));
                 tabs.add(t);
                 if (o.optBoolean("active")) active = t;
             }

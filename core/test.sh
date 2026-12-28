@@ -5,5 +5,5 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${OUT:-/tmp/out}
 mkdir -p "$out"
-javac -Xlint:all,-serial,-deprecation -Werror -d "$out" -cp "$JSON_JAR" "$here"/src/app/bloodbrowser/core/*.java "$here"/test/CoreTest.java
-exec java -cp "$out:$JSON_JAR:$here/resources" CoreTest "$@"
+[ -n "${BUILT:-}" ] || javac -Xlint:all,-serial,-deprecation -Werror -d "$out" -cp "$JSON_JAR" "$here"/src/app/bloodbrowser/core/*.java "$here"/test/CoreTest.java
+exec java -Dport="${PORT:-8391}" -cp "$out:$JSON_JAR:$here/resources" CoreTest "$@"

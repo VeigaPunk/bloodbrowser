@@ -172,6 +172,18 @@ public final class Extensions {
         });
     }
 
+    /** Scripts that run in the page's own world, for Chromium tabs, which have no other. Each checks the address itself. */
+    public CompletableFuture<List<String>> pageScripts() {
+        return browser.on(() -> {
+            List<String> list = new ArrayList<>();
+            for (Extension e : running()) {
+                String own = sources(e)[1];
+                if (own != null) list.add(own);
+            }
+            return CompletableFuture.completedFuture(list);
+        });
+    }
+
     public void openOptions(Extension e) {
         browser.loop.execute(() -> options(e));
     }
@@ -1118,6 +1130,7 @@ public final class Extensions {
             case "detectLanguage" -> { return "und"; }
             case "captureVisibleTab" -> {
                 Tab t = tabOf(null);
+                if (t.asleep()) throw new Refused("The tab can't be captured.");
                 if (!e.hosts().contains("<all_urls>") && !e.mayTouch(t.id, t.url) && !t.url.startsWith(e.origin)) throw new Refused("Either the '<all_urls>' or 'activeTab' permission is required.");
                 JSONObject o = args.optJSONObject(args.length() - 1);
                 String format = Json.str(o, "format").equals("png") ? "png" : "jpeg";
@@ -1301,6 +1314,7 @@ public final class Extensions {
         }
         JSONObject target = Json.at(o, "target");
         Tab t = tabOf(target.opt("tabId"));
+        if (t.isChromium()) throw new Refused("Cannot access a page in a Chromium tab.");
         if (t.asleep()) throw new Refused("The tab is not loaded.");
         JSONArray only = target.optJSONArray("frameIds");
         boolean every = target.optBoolean("allFrames") || only != null;

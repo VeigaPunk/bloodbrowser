@@ -38,7 +38,7 @@ public final class CoreTest implements Browser.Listener {
     static int failures;
     static String only;
     static Path extensions;
-    static final int PORT = 8391;
+    static final int PORT = Integer.getInteger("port", 8391);
     static final String SITE = "http://127.0.0.1:" + PORT;
 
     volatile ExtensionPage page;
@@ -240,9 +240,13 @@ public final class CoreTest implements Browser.Listener {
         until("the panel", () -> t.page != null && t.page.kind.equals("panel"));
         ExtensionPage p = t.page;
         until("its badge", () -> e.badge(a.id).equals("ON"));
-        t.tap(a, "h1");
+        JSONObject h = new JSONObject(js(a, "(()=>{const r=document.querySelector('h1').getBoundingClientRect();return JSON.stringify({x:r.x+20,y:r.y+r.height/2})})()"));
+        check(get(a.selectWord(h.getDouble("x"), h.getDouble("y"))).optString("text").equals("Hello"), "a heading is selected");
+        a.touch("touchStart", h.getDouble("x"), h.getDouble("y"), 0);
+        a.touch("touchEnd");
         untilJs(p, "/font/i.test(document.body.innerText) && /px/.test(document.body.innerText)", "a font report");
         System.out.println("        " + js(p, "document.body.innerText.slice(0,400)").replace("\n", " | "));
+        a.clearSelection();
         t.tap(a, "#swatch");
         untilJs(p, "/#336699/i.test(document.body.innerText)", "the pixel's color");
         Files.write(Path.of("/tmp/out/rosebutton-panel.png"), get(p.screenshot(false)));
