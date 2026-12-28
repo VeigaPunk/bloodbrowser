@@ -19,13 +19,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import androidx.webkit.ScriptHandler;
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import app.bloodbrowser.core.Tab;
 
@@ -56,7 +51,7 @@ final class WebTab implements Tab.Outside {
     final Page view;
     final MutableContextWrapper context;
     private final App app;
-    private final List<ScriptHandler> scripts = new ArrayList<>();
+    private final List<Runnable> scripts = new ArrayList<>();
     private boolean loading, playing, held, ended;
     private String error, icon = "";
     /** A video that fills the screen, and how to end it. */
@@ -97,10 +92,11 @@ final class WebTab implements Tab.Outside {
     void renew(Runnable then) {
         App.main(app.browser.extensions.pageScripts(), list -> {
             if (ended) return;
-            for (ScriptHandler h : scripts) h.remove();
+            for (Runnable r : scripts) r.run();
             scripts.clear();
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                for (String js : list) scripts.add(WebViewCompat.addDocumentStartJavaScript(view, js, Set.of("*")));
+            for (String js : list) {
+                Runnable remove = StartScripts.add(view, js);
+                if (remove != null) scripts.add(remove);
             }
             if (then != null) then.run();
         }, x -> { if (then != null) then.run(); });
