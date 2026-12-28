@@ -139,7 +139,7 @@ final class ExtensionSheets {
             write();
         }));
         for (String[] store : new String[][] {{"Browse the Chrome Web Store", "https://chromewebstore.google.com/category/extensions"}, {"Browse Greasy Fork", "https://greasyfork.org/scripts"}}) {
-            l.addView(Ui.item(a, R.drawable.ic_front, store[0], MainActivity.host(store[1]), v -> {
+            l.addView(Ui.item(a, R.drawable.ic_globe, store[0], MainActivity.host(store[1]), v -> {
                 s.close();
                 a.browser.open(store[1], true);
             }));
@@ -273,7 +273,12 @@ final class ExtensionSheets {
     private void part(LinearLayout l, String title, List<String> lines) {
         if (lines.isEmpty()) return;
         l.addView(Ui.text(a, title, 13, R.color.muted), Ui.wide(a, 14, 20));
-        for (String x : lines) l.addView(Ui.text(a, "•  " + x, 15, R.color.ink), Ui.wide(a, 4, 20));
+        for (String x : lines) {
+            android.text.SpannableString t = new android.text.SpannableString("•  " + x);
+            // Lines after the first start under the words, not under the dot.
+            t.setSpan(new android.text.style.LeadingMarginSpan.Standard(0, Math.round(Ui.text(a, "", 15, R.color.ink).getPaint().measureText("•  "))), 0, t.length(), 0);
+            l.addView(Ui.text(a, t, 15, R.color.ink), Ui.wide(a, 4, 20));
+        }
     }
 
     /* One of them */

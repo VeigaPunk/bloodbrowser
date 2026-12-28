@@ -117,10 +117,10 @@ final class Menus {
         Sheet s = sheet("This page", 0);
         LinearLayout l = s.list();
         l.addView(item(s, R.drawable.ic_page, "Read as Markdown", null, () -> read("markdown", "Markdown", ".md")));
-        l.addView(item(s, R.drawable.ic_file, "Read as plain text", null, () -> read("text", "Text", ".txt")));
+        l.addView(item(s, R.drawable.ic_text, "Read as plain text", null, () -> read("text", "Text", ".txt")));
         l.addView(item(s, R.drawable.ic_link, "All links", null, () -> read("links", "Links", ".txt")));
         l.addView(item(s, R.drawable.ic_code, "Source", null, () -> read("html", "Source", ".html")));
-        l.addView(item(s, R.drawable.ic_desktop, "Screenshot of the whole page", "Saved to Downloads", () -> keep(tab.screenshot(true), ".png")));
+        l.addView(item(s, R.drawable.ic_image, "Screenshot of the whole page", "Saved to Downloads", () -> keep(tab.screenshot(true), ".png")));
         l.addView(item(s, R.drawable.ic_download, "Save as PDF", "Saved to Downloads", () -> keep(tab.pdf(), ".pdf")));
     }
 
@@ -189,7 +189,7 @@ final class Menus {
                 l.addView(item(s, R.drawable.ic_copy, "Copy the image's address", null, () -> a.copy(image)));
             }
             if (thing.optBoolean("hasText")) {
-                l.addView(item(s, R.drawable.ic_file, "Select text", null, () -> App.main(v.page().selectWord(x, y), r -> { if (!r.optString("text").isEmpty()) a.selecting.begin(v, thing, r); }, null)));
+                l.addView(item(s, R.drawable.ic_text, "Select text", null, () -> App.main(v.page().selectWord(x, y), r -> { if (!r.optString("text").isEmpty()) a.selecting.begin(v, thing, r); }, null)));
             }
             for (Extensions.MenuItem i : items) {
                 View r = Ui.item(a, Ui.icon(a, i.extension(), 24), (i.checked() ? "✓ " : "") + i.title(), i.extension().name(), w -> {
@@ -282,13 +282,13 @@ final class Menus {
                 on -> a.app.settings().edit().putBoolean("video", on).apply()));
         l.addView(check(R.drawable.ic_pause, "Keep playing in the background", "For Chromium tabs opened from now on", a.app.settings().getBoolean("background", true),
                 on -> a.app.settings().edit().putBoolean("background", on).apply()));
-        l.addView(item(s, R.drawable.ic_front, "Make this the default browser", null, () -> a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))));
+        l.addView(item(s, R.drawable.ic_globe, "Make this the default browser", null, () -> a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))));
         l.addView(item(s, R.drawable.ic_trash, "Clear browsing data", "Cookies, site data and history", () -> new AlertDialog.Builder(a).setTitle("Clear browsing data?")
                 .setMessage("You'll be signed out of websites. Extensions, scripts and what they keep stay.").setNegativeButton("Cancel", null).setPositiveButton("Clear", (d, w) -> clear()).show()));
         TextView t = Ui.text(a, "Blood Browser for Android " + Browser.VERSION + "\nEngine: Blood Browser 0.1.12 by context.dev, MIT license", 12, R.color.muted);
         t.setPadding(a.dp(20), a.dp(16), a.dp(20), 0);
         l.addView(t);
-        l.addView(item(s, R.drawable.ic_file, "Licenses", null, this::licenses));
+        l.addView(item(s, R.drawable.ic_info, "Licenses", null, this::licenses));
     }
 
     private void clear() {

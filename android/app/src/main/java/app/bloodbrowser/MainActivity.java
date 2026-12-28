@@ -311,8 +311,13 @@ public final class MainActivity extends Activity implements PageView.Host {
         TextView name = Ui.title(this, "Blood Browser");
         name.setTextSize(24);
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
-        np.setMargins(0, dp(10), 0, dp(32));
+        np.setMargins(0, dp(10), 0, dp(4));
         l.addView(name, np);
+        TextView what = Ui.text(this, "A light browser that takes your extensions and scripts", 14, R.color.muted);
+        what.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
+        wp.setMargins(0, 0, 0, dp(28));
+        l.addView(what, wp);
         startList = Ui.column(this);
         l.addView(startList, new LinearLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(560)), Ui.WRAP));
         s.addView(l);
@@ -617,7 +622,7 @@ public final class MainActivity extends Activity implements PageView.Host {
                 }
                 for (Tab t : browser.tabs()) {
                     if (t != tab && rows.size() < 5 && (t.title() + t.url()).toLowerCase(Locale.getDefault()).contains(text.toLowerCase(Locale.getDefault()))) {
-                        rows.add(Ui.item(getContext(), R.drawable.ic_front, t.title(), "Open tab", v -> take(t::activate)));
+                        rows.add(Ui.item(getContext(), R.drawable.ic_page, t.title(), "Open tab", v -> take(t::activate)));
                     }
                 }
             } else if (!tab.url().equals("about:blank")) {

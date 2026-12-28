@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewConfiguration;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
@@ -101,16 +102,37 @@ final class Sheet extends FrameLayout {
         if (getContext() instanceof MainActivity a) a.hush();
         panel.setTranslationY(Ui.dp(getContext(), 480));
         panel.animate().translationY(0).setDuration(240).setInterpolator(EASE);
-        if (getBackground() != null) {
-            getBackground().mutate().setAlpha(0);
-            android.animation.ObjectAnimator.ofInt(getBackground(), "alpha", 0, getContext().getColor(R.color.scrim) >>> 24).setDuration(200).start();
+        // One sheet over another: the page is dimmed already.
+        if (getBackground() != null && getParent() instanceof ViewGroup p) {
+            for (int i = 0; i < p.getChildCount(); i++) {
+                if (p.getChildAt(i) != this && p.getChildAt(i) instanceof Sheet s && s.getBackground() != null && !s.closing) faint = true;
+            }
         }
+        if (getBackground() != null) dim(faint ? 0x01000000 : getContext().getColor(R.color.scrim));
+    }
+
+    private boolean faint;
+
+    private void dim(int color) {
+        setBackgroundColor(color);
+        getBackground().mutate().setAlpha(0);
+        android.animation.ObjectAnimator.ofInt(getBackground(), "alpha", 0, color >>> 24).setDuration(200).start();
     }
 
     void close() {
         if (closing) return;
         closing = true;
         if (closed != null) closed.run();
+        // The sheet that was opened over this one has to dim the page itself now.
+        if (getParent() instanceof ViewGroup p) {
+            for (int i = 0; i < p.getChildCount(); i++) {
+                if (p.getChildAt(i) instanceof Sheet s && s.faint && !s.closing) {
+                    s.faint = false;
+                    s.dim(getContext().getColor(R.color.scrim));
+                    break;
+                }
+            }
+        }
         animate().alpha(0).setDuration(140);
         panel.animate().translationY(panel.getHeight()).setDuration(180).setInterpolator(EASE).withEndAction(() -> {
             if (getParent() instanceof FrameLayout p) p.removeView(this);
