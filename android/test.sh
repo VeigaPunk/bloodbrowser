@@ -30,5 +30,10 @@ cat "$out/agent-test.txt"
 adb pull "$shots" "$out/" >/dev/null
 adb logcat -d > "$out/logcat.txt"
 for f in browser/engine.log agent.log; do adb shell run-as app.bloodbrowser cat "files/$f" > "$out/$(basename "$f")" 2>/dev/null; done
-grep -E 'BloodTest|FATAL|avc: *denied.*blood' "$out/logcat.txt" | head -60
+# What the app and its engines said, short enough to read in the run's own log.
+grep -E 'BloodTest|FATAL EXCEPTION|AndroidRuntime' "$out/logcat.txt" | grep -v 'avc:' | cut -c1-400 | head -80
+grep -E ' (E|W) .*(Blood|chromium|cr_)' "$out/logcat.txt" | grep -v 'avc:' | cut -c1-300 | tail -40
+for f in engine.log agent.log; do echo "== $f"; tail -25 "$out/$f" | cut -c1-300; done
+grep -E 'app\.bloodbrowser|BloodTest|Blood|AndroidRuntime|chromium|cr_' "$out/logcat.txt" | grep -v 'avc:' | tail -6000 > "$out/log.txt"
+rm -f "$out/logcat.txt"
 grep -q '^OK' "$out/tests.txt" && grep -q '^OK' "$out/agent-test.txt" && [ "$agent" = 0 ]

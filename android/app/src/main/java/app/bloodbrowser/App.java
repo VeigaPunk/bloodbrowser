@@ -90,6 +90,10 @@ public final class App extends Application {
             getSystemService(UiModeManager.class).setApplicationNightMode(t.equals("system") ? UiModeManager.MODE_NIGHT_AUTO : t.equals("dark") ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO);
         }
         if (browser != null) browser.setDark(isDark());
+        for (WebTab w : webTabs.values()) {
+            w.context.setBaseContext(themed());
+            w.colors();
+        }
     }
 
     SharedPreferences settings() {

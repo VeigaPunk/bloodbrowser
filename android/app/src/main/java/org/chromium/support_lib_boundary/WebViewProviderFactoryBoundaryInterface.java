@@ -9,4 +9,6 @@ public interface WebViewProviderFactoryBoundaryInterface {
     InvocationHandler createWebView(WebView view);
 
     String[] getSupportedFeatures();
+
+    InvocationHandler getWebkitToCompatConverter();
 }

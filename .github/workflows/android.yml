@@ -39,6 +39,8 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -68,3 +70,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'results-${{ matrix.api }}', path: results }
+      # The same pictures and logs on a branch, for those who can't open the artifact.
+      - if: always()
+        continue-on-error: true
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd results
+          git init -q -b results
+          git add -A
+          git -c user.name=tests -c user.email=tests@users.noreply.github.com commit -qm "Android ${{ matrix.api }}, commit ${{ github.sha }}"
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}" HEAD:refs/heads/results-${{ matrix.api }}

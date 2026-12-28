@@ -127,7 +127,11 @@ public class AppTest {
         tap(By.desc("Address"));
         find(By.clazz("android.widget.EditText")).setText(address);
         d.pressEnter();
-        until(address, 45, () -> tab().url().startsWith("http") && !tab().loading() && !tab().title().startsWith("http"));
+        try {
+            until(address, 45, () -> tab().url().startsWith("http") && !tab().loading() && !tab().title().startsWith("http"));
+        } catch (AssertionError e) {
+            throw new AssertionError(e.getMessage() + ": at " + tab().url() + ", title " + tab().title() + (tab().loading() ? ", loading" : "") + (tab().isChromium() ? ", in Chromium" : ""));
+        }
         Thread.sleep(500);
     }
 
@@ -218,6 +222,7 @@ public class AppTest {
         p.getLocationOnScreen(where);
         int sx = where[0] + (int) p.screenX(40), sy = where[1] + (int) p.screenY(y + 3);
         d.swipe(sx, sy, sx, sy, 200);
+        Log.i(LOG, "long press at " + sx + "," + sy + ", the word is " + y + " down the page");
         find(By.text("Copy"));
         shot("selection");
         tap(By.text("Copy"));
@@ -260,6 +265,15 @@ public class AppTest {
         install(site.url("/tint.user.js"));
         go(site.url("/two"));
         until("the script's text", 10, () -> text().contains("Tinted by a script"));
+    }
+
+    /** The Chromium view of the tab in front. Views are made on the main thread only. */
+    private WebTab web() throws Exception {
+        Tab t = tab();
+        WebTab[] w = new WebTab[1];
+        in.runOnMainSync(() -> w[0] = app.webTab(t));
+        Log.i(LOG, "chromium tab prefers dark: " + inPage(w[0], "matchMedia('(prefers-color-scheme: dark)').matches"));
+        return w[0];
     }
 
     private String inPage(WebTab w, String js) throws Exception {
@@ -306,7 +320,7 @@ public class AppTest {
         go(site.url("/video"));
         tab().setChromium(true);
         until("a Chromium tab", 20, () -> tab().isChromium() && "A clip".equals(tab().title()));
-        WebTab w = app.webTab(tab());
+        WebTab w = web();
         Thread.sleep(1500);
         int[] where = new int[2];
         w.view.getLocationOnScreen(where);
@@ -322,7 +336,7 @@ public class AppTest {
         install("https://raw.githubusercontent.com/AdguardTeam/userscripts/47921c64d49d1f7cf2c6d2b2ad7ae64f0ab34d2a/youtubeBackgroundPlay/youtube-background-play.user.js");
         go("https://m.youtube.com/watch?v=aqz-KE-bpKQ");
         until("YouTube in Chromium", 20, () -> tab().isChromium());
-        WebTab w = app.webTab(tab());
+        WebTab w = web();
         Thread.sleep(8000);
         shot("youtube-page");
         Log.i(LOG, "youtube script " + inPage(w, "String(Object.getOwnPropertyDescriptor(document,'hidden')||Object.getOwnPropertyDescriptor(Document.prototype,'hidden').get)"));

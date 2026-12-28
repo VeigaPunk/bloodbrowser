@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.MutableContextWrapper;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -65,7 +66,6 @@ final class WebTab implements Tab.Outside {
         context = new MutableContextWrapper(app.themed());
         view = new Page(context);
         view.stays = app.settings().getBoolean("background", true);
-        view.setBackgroundColor(context.getColor(R.color.surface));
         WebSettings s = view.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -76,12 +76,22 @@ final class WebTab implements Tab.Outside {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        colors();
         agent();
         view.setWebViewClient(new Client());
         view.setWebChromeClient(new Chrome());
         view.setDownloadListener((url, agent, disposition, type, length) -> download(url, agent, disposition, type));
         renew(() -> tab.outside(this));
         App.MAIN.postDelayed(this::look, LOOK);
+    }
+
+    /** Tells pages whether dark is preferred. From Android 13 the view goes by its context's theme. */
+    @SuppressWarnings("deprecation")
+    void colors() {
+        view.setBackgroundColor(context.getColor(R.color.surface));
+        if (Build.VERSION.SDK_INT >= 33) return;
+        view.getSettings().setForceDark(app.isDark() ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+        StartScripts.darkByThePageOnly(view.getSettings());
     }
 
     private void agent() {

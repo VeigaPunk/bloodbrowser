@@ -9,7 +9,9 @@ if (refused === 200) throw new Error('It answers without the key');
 const browser = await chromium.launch({ cdpUrl: `ws://127.0.0.1:9222/?token=${token}` });
 const page = await browser.newPage();
 await page.goto(process.env.PAGE ?? 'https://example.com/');
-console.log('bloodwright:', await page.title(), '|', await page.getByRole('heading').first().textContent());
+console.log('bloodwright:', page.url(), '|', await page.title());
+console.log('its text:', (await page.evaluate(() => document.body.innerText)).slice(0, 200).replace(/\s+/g, ' '));
+console.log('its heading:', await page.getByRole('heading').first().textContent({ timeout: 10000 }));
 await page.screenshot({ path: `${out}/bloodwright.png` });
 await browser.close();
 
