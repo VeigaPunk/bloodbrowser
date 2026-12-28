@@ -146,6 +146,7 @@ public final class CoreTest implements Browser.Listener {
     static void browsing(CoreTest t) throws Exception {
         Tab a = t.open(SITE + "/page");
         check(a.title().equals("Fixture"), "a page has its title: " + a.title());
+        check(js(a, "Intl.DateTimeFormat().resolvedOptions().timeZone+new Date(0).getHours()").equals("America/Sao_Paulo21"), "the time is local: " + js(a, "String(new Date(0))"));
         byte[][] last = new byte[1][];
         int[] count = new int[1];
         JSONObject[] field = new JSONObject[1], list = new JSONObject[1];
@@ -487,7 +488,7 @@ public final class CoreTest implements Browser.Listener {
         CoreTest t = new CoreTest();
         File data = Files.createTempDirectory("blood").toFile();
         File run = new File(args[0]);
-        t.browser = new Browser(new Browser.Setup(run, args[1], Map.of("HOME", data.getPath(), "BLOOD_BROWSER_NO_UPDATE_NOTIFIER", "1"), List.of(), data, "en-US"), t);
+        t.browser = new Browser(new Browser.Setup(run, args[1], Map.of("HOME", data.getPath(), "BLOOD_BROWSER_NO_UPDATE_NOTIFIER", "1"), List.of(), data, "en-US", "America/Sao_Paulo"), t);
         get(t.browser.start());
         for (Map.Entry<String, Test> e : TESTS.entrySet()) {
             if (only != null && !e.getKey().equals(only)) continue;

@@ -104,4 +104,43 @@ static void install(void) {
 #error "unsupported CPU"
 #endif
 
+/* Files a Linux system has and Android keeps elsewhere: the app puts them in sys/ of the
+ * engine's working directory. Everything else opens as asked. */
+
+extern int *__errno_location(void);
+
+static const char *after(const char *path, const char *prefix) {
+    while (*prefix) if (*path++ != *prefix++) return 0;
+    return path;
+}
+
+static int opened(long dir, const char *path, int flags, int mode) {
+    static const char zones[] = "sys/zoneinfo/";
+    char other[128];
+    const char *rest = after(path, "/etc/ssl/certs/ca-certificates.crt");
+    long r, n = 0;
+    if (rest && !*rest) path = "sys/ca.pem";
+    else if ((rest = after(path, "/usr/share/zoneinfo/"))) {
+        for (const char *z = zones; *z; z++) other[n++] = *z;
+        while (*rest && n < (long)sizeof other - 1) other[n++] = *rest++;
+        other[n] = 0;
+        if (!*rest) path = other;
+    }
+#if defined(__x86_64__)
+    r = call(257, dir, (long)path, flags, mode, 0, 0);
+#else
+    r = call(56, dir, (long)path, flags, mode);
+#endif
+    if (r < 0) {
+        *__errno_location() = (int)-r;
+        return -1;
+    }
+    return (int)r;
+}
+
+/* An absent mode is read from a register all the same, and the kernel looks at it only when
+ * the flags say that there is one. */
+int open(const char *path, int flags, int mode) { return opened(AT_FDCWD, path, flags, mode); }
+int openat(int dir, const char *path, int flags, int mode) { return opened(dir, path, flags, mode); }
+
 __attribute__((constructor)) static void start(void) { install(); }

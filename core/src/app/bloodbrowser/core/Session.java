@@ -113,6 +113,7 @@ public abstract class Session {
         send("Fetch.enable", "patterns", Json.arr(Json.obj("urlPattern", "https://*" + Extension.HOST + "/*")));
         size();
         send("Emulation.setTouchEmulationEnabled", "enabled", true, "maxTouchPoints", 5);
+        if (browser.setup.zone() != null) send("Emulation.setTimezoneOverride", "timezoneId", browser.setup.zone());
         send("Page.setInterceptFileChooserDialog", "enabled", true);
         send("Runtime.addBinding", "name", "__tools", "executionContextName", TOOLS);
         send("Page.addScriptToEvaluateOnNewDocument", "source", Browser.TOOLS_JS, "worldName", TOOLS);

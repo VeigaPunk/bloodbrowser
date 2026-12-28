@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'app.bloodbrowser'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.bloodbrowser'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    sourceSets.main {
+        java.srcDirs += '../../core/src'
+        resources.srcDirs += '../../core/resources'
+        // engine/fetch.sh puts the engine and its C library here.
+        jniLibs.srcDirs = ['../../out/jniLibs']
+        assets.srcDirs = ['../../out/assets']
+    }
+    // The engine is a program, not a library: it must lie on disk to be run, as it was built.
+    packagingOptions { jniLibs { useLegacyPackaging true; keepDebugSymbols += '**/*.so' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    signingConfigs {
+        if (System.getenv('KEYSTORE')) release {
+            storeFile file(System.getenv('KEYSTORE'))
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS') ?: 'bloodbrowser'
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.findByName('release') ?: signingConfigs.debug
+        }
+    }
+    lint { abortOnError true; checkReleaseBuilds false }
+}
+
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }

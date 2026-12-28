@@ -70,7 +70,7 @@ public final class Browser {
     }
 
     /** How to start an engine: where it is and what it needs. */
-    public record Setup(File dir, String program, Map<String, String> env, List<String> args, File data, String lang) {}
+    public record Setup(File dir, String program, Map<String, String> env, List<String> args, File data, String lang, String zone) {}
 
     final Setup setup;
     final Listener listener;
