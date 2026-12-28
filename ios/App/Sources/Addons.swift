@@ -16,6 +16,7 @@ final class Addon: ObservableObject, Identifiable {
         var permissions: [String] = [], patterns: [String] = []
     }
 
+    nonisolated let id: String
     @Published var record: Record
     @Published var badge = ""
     let home: URL
@@ -25,11 +26,11 @@ final class Addon: ObservableObject, Identifiable {
     lazy var values: [String: Any] = (try? JSONSerialization.jsonObject(with: Data(contentsOf: home.appendingPathComponent("values.json")))) as? [String: Any] ?? [:]
 
     init(_ record: Record, _ home: URL) {
+        id = record.id
         self.record = record
         self.home = home
     }
 
-    var id: String { record.id }
     var isScript: Bool { record.script != nil }
     var files: URL { home.appendingPathComponent("files", isDirectory: true) }
     func save() { Disk.write(record, home.appendingPathComponent("record.json")) }

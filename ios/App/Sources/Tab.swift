@@ -198,7 +198,7 @@ extension Tab: WKNavigationDelegate {
     func webView(_ w: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         let space = challenge.protectionSpace
         guard [NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest].contains(space.authenticationMethod), challenge.previousFailureCount < 3 else { return (.performDefaultHandling, nil) }
-        let (n, typed) = await Ask.question("Sign in to \(space.host)", space.isProxy ? "Proxy" : "", ["Cancel", "Sign in"], fields: [("User name", "", false), ("Password", "", true)])
+        let (n, typed) = await Ask.question("Sign in to \(space.host)", space.isProxy() ? "Proxy" : "", ["Cancel", "Sign in"], fields: [("User name", "", false), ("Password", "", true)])
         return n == 1 && typed.count == 2 ? (.useCredential, URLCredential(user: typed[0], password: typed[1], persistence: .forSession)) : (.cancelAuthenticationChallenge, nil)
     }
 }

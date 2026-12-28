@@ -6,7 +6,7 @@ import WebKit
 final class Scripts: NSObject, WKScriptMessageHandlerWithReply {
     private unowned let browser: Browser
     private var worlds: [String] = []
-    private lazy var gm = resource("gm"), host = resource("gm-host")
+    private let gm = Scripts.resource("gm"), host = Scripts.resource("gm-host")
     private lazy var session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.httpShouldSetCookies = false
@@ -17,7 +17,7 @@ final class Scripts: NSObject, WKScriptMessageHandlerWithReply {
     init(_ browser: Browser) { self.browser = browser }
 
     /// A resource that is one function after a comment.
-    private func resource(_ name: String) -> String {
+    private static func resource(_ name: String) -> String {
         guard let u = Bundle.main.url(forResource: name, withExtension: "js"), let s = try? String(contentsOf: u, encoding: .utf8) else { fatalError("no \(name).js") }
         return s.replacingOccurrences(of: #"\A(//.*\n)+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
     }
