@@ -154,13 +154,16 @@ final class PageView extends View implements Session.Screen {
     private float zoom = 1, panX, panY, downX, downY, lastX, lastY;
     private boolean touching, pinching, moved, held;
     private VelocityTracker speed;
-    private final Runnable hold = () -> {
+    private final Runnable hold = this::hold;
+
+    private void hold() {
         if (!touching || moved || page == null) return;
         held = true;
         page.touch("touchCancel");
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         host.longPress(this, downX, downY);
-    };
+    }
+
     private final ScaleGestureDetector pinch = new ScaleGestureDetector(getContext(), new ScaleGestureDetector.SimpleOnScaleGestureListener() {
         @Override
         public boolean onScale(ScaleGestureDetector d) {

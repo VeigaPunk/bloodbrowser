@@ -23,6 +23,21 @@ public final class Engine {
         return start(dir, "exec \"$0\" \"$@\"", program, args, env, log);
     }
 
+    /** Runs one command of the engine to its end and gives what it printed. */
+    static String run(File dir, String program, List<String> args, Map<String, String> env, File log) throws IOException {
+        Process p = start(dir, "exec \"$0\" \"$@\" </dev/null", program, args, env, log);
+        try (java.io.InputStream in = p.getInputStream()) {
+            String text = new String(Io.all(in), java.nio.charset.StandardCharsets.UTF_8);
+            if (p.waitFor() != 0) throw new IOException("The engine couldn't do that");
+            return text;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        } finally {
+            p.destroy();
+        }
+    }
+
     private static Process start(File dir, String script, String program, List<String> args, Map<String, String> env, File log) throws IOException {
         List<String> command = new ArrayList<>(List.of("sh", "-c", script, program));
         command.addAll(args);

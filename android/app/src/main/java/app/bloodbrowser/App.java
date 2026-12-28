@@ -8,13 +8,17 @@ import android.os.Handler;
 import android.os.Looper;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import app.bloodbrowser.core.Browser;
+import app.bloodbrowser.core.Tab;
 
 /** Holds the one browser, which outlives the screens that show it. */
 public final class App extends Application {
@@ -52,7 +56,7 @@ public final class App extends Application {
         started = new CompletableFuture<>();
         new Thread(() -> {
             try {
-                Engine engine = Engine.prepare(this);
+                EngineFolder engine = EngineFolder.prepare(this);
                 Browser b = new Browser(new Browser.Setup(engine.dir, "./blood", engine.env, List.of(), new File(getFilesDir(), "browser"),
                         Locale.getDefault().toLanguageTag(), engine.zone), relay);
                 b.setVideo(this::isVideo);
@@ -63,6 +67,34 @@ public final class App extends Application {
             }
         }, "start").start();
         return started;
+    }
+
+    private History history;
+
+    History history() {
+        if (history == null) history = new History(new File(getFilesDir(), "history.json"));
+        return history;
+    }
+
+    /* Chromium tabs live here, so that they play on while no window is open. */
+
+    private final Map<Tab, WebTab> webTabs = new HashMap<>();
+
+    WebTab webTab(Tab t) {
+        return webTabs.computeIfAbsent(t, x -> new WebTab(this, x));
+    }
+
+    void dropWebTab(Tab t) {
+        WebTab w = webTabs.remove(t);
+        if (w != null) w.end();
+    }
+
+    void keepWebTabs(List<Tab> tabs) {
+        for (Tab t : new ArrayList<>(webTabs.keySet())) if (!tabs.contains(t) || !t.isChromium()) dropWebTab(t);
+    }
+
+    void renewWebTabs() {
+        for (WebTab w : webTabs.values()) w.renew(null);
     }
 
     private boolean isVideo(String url) {

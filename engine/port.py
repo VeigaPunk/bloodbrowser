@@ -3,6 +3,8 @@
 
   port.py interp  IN OUT NAME     use loader NAME, looked up in the working directory
   port.py quiet   IN OUT          no system calls Android refuses before the shim is loaded
+  port.py loader  IN OUT          the same for the loader itself, which also reads its list of
+                                  libraries from ld.so.preload in the working directory
 
 Android has no /lib/ld-linux*, an app cannot create one, and its own directory changes with
 every install. A relative loader name is found through the working directory instead.
@@ -11,6 +13,10 @@ glibc registers robust lists and restartable sequences, and probes clone3, befor
 for refused calls can exist (or while signals are blocked). Those calls are replaced by the
 error glibc already handles. Everything later is caught by shim.c.
 
+The engine starts some of its workers without an environment, so LD_LIBRARY_PATH and
+LD_PRELOAD would not reach them. The loader's list of libraries to load first does: it names
+the shim and the C library, and nothing is left to be searched for.
+
 A process that posix_spawn is preparing has no handlers either, and calls dup2, which only
 64-bit x86 has: there it becomes dup3."""
 import struct
@@ -18,7 +24,7 @@ import sys
 
 X86, ARM = 62, 183
 # number: whether the caller insists on ENOSYS
-QUIET = {X86: {273: False, 334: False, 21: False, 435: True}, ARM: {99: False, 293: False, 435: True}}
+QUIET = {X86: {273: False, 334: False, 435: True}, ARM: {99: False, 293: False, 435: True}}
 
 
 def segments(b):
@@ -45,6 +51,20 @@ def interp(b, name):
 
 DUP2 = b'\xf3\x0f\x1e\xfa\xb8\x21\0\0\0\x0f\x05'          # endbr64; mov $33,%eax; syscall
 DUP3 = b'\x31\xd2\xb8\x24\x01\0\0\x66\x90\x0f\x05'          # xor %edx,%edx; mov $292,%eax; nop; syscall
+
+
+PRELOAD = b'/etc/ld.so.preload\0'
+ACCESS = b'\xf3\x0f\x1e\xfa\xb8\x15\0\0\0\x0f\x05'        # endbr64; mov $21,%eax; syscall
+
+
+def loader(b):
+    at = b.find(PRELOAD)
+    if at < 0 or b.find(PRELOAD, at + 1) >= 0:
+        raise SystemExit('no single list of libraries to preload')
+    b[at:at + len(PRELOAD)] = b'ld.so.preload'.ljust(len(PRELOAD), b'\0')
+    # It asks whether the list may be read, with a call only 64-bit x86 has. It may.
+    if (at := b.find(ACCESS)) >= 0:
+        b[at + 4:at + 11] = b'\x31\xc0\x0f\x1f\x44\0\0'       # xor %eax,%eax; nop
 
 
 def quiet(b):
@@ -85,7 +105,7 @@ def quiet(b):
 
 
 def main():
-    if len(sys.argv) < 4 or sys.argv[1] not in ('interp', 'quiet'):
+    if len(sys.argv) < 4 or sys.argv[1] not in ('interp', 'quiet', 'loader'):
         raise SystemExit(__doc__)
     b = bytearray(open(sys.argv[2], 'rb').read())
     if b[:5] != b'\x7fELF\x02':
@@ -93,6 +113,8 @@ def main():
     if sys.argv[1] == 'interp':
         interp(b, sys.argv[4])
     else:
+        if sys.argv[1] == 'loader':
+            loader(b)
         print(sys.argv[2], 'replaced', quiet(b) or 'nothing')
     open(sys.argv[3], 'wb').write(b)
 

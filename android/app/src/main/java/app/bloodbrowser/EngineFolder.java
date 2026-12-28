@@ -20,18 +20,18 @@ import java.util.TimeZone;
  * app's library folder, which changes with every install, so the engine starts in a folder of
  * links to it; engine/port.py made it look for its loader there.
  */
-final class Engine {
+final class EngineFolder {
     final File dir;
     final Map<String, String> env;
     final String zone;
 
-    private Engine(File dir, Map<String, String> env, String zone) {
+    private EngineFolder(File dir, Map<String, String> env, String zone) {
         this.dir = dir;
         this.env = env;
         this.zone = zone;
     }
 
-    static Engine prepare(Context c) throws IOException {
+    static EngineFolder prepare(Context c) throws IOException {
         File dir = new File(c.getFilesDir(), "run");
         File sys = new File(dir, "sys");
         if (!sys.isDirectory() && !sys.mkdirs()) throw new IOException("Cannot create " + sys);
@@ -43,16 +43,16 @@ final class Engine {
             if (!target.isFile()) throw new IOException("This build has no engine for " + String.join(", ", android.os.Build.SUPPORTED_ABIS));
             link(target.getPath(), new File(dir, links[i]).getPath());
         }
-        write(new File(dir, "fonts.conf"), "<?xml version=\"1.0\"?><fontconfig><dir>/system/fonts</dir><dir>/product/fonts</dir></fontconfig>");
+        // Whole paths would change with an update of the app; these are read in the engine's folder.
+        write(new File(dir, "ld.so.preload"), "./shim.so ./libc.so.6 ./libm.so.6 ./libpthread.so.0 ./libdl.so.2\n");
+        write(new File(sys, "fonts.conf"), "<?xml version=\"1.0\"?><fontconfig><dir>/system/fonts</dir><dir>/product/fonts</dir></fontconfig>");
         certificates(new File(sys, "ca.pem"));
         String zone = TimeZone.getDefault().getID();
         if (!zone(zone, new File(sys, "zoneinfo/" + zone))) {
             int minutes = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000;
             zone = String.format(java.util.Locale.ROOT, "%s%02d:%02d", minutes < 0 ? "-" : "+", Math.abs(minutes) / 60, Math.abs(minutes) % 60);
         }
-        return new Engine(dir, Map.of("HOME", c.getFilesDir().getPath(), "TMPDIR", c.getCacheDir().getPath(), "LD_LIBRARY_PATH", dir.getPath(),
-                "LD_PRELOAD", new File(dir, "shim.so").getPath(), "FONTCONFIG_FILE", new File(dir, "fonts.conf").getPath(), "TZ", zone,
-                "BLOOD_BROWSER_NO_UPDATE_NOTIFIER", "1"), zone);
+        return new EngineFolder(dir, Map.of("HOME", c.getFilesDir().getPath(), "TMPDIR", c.getCacheDir().getPath(), "TZ", zone, "BLOOD_BROWSER_NO_UPDATE_NOTIFIER", "1"), zone);
     }
 
     private static void link(String target, String path) throws IOException {

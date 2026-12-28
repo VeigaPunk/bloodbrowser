@@ -128,7 +128,7 @@ public final class Browser {
                 recall();
                 launch();
             } catch (IOException e) {
-                return CompletableFuture.failedFuture(e);
+                return Io.failed(e);
             }
             return cdp.send(null, "Browser.getVersion").thenAccept(v -> {
                 started = true;

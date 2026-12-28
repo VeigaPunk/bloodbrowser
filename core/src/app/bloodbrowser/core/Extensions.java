@@ -109,7 +109,7 @@ public final class Extensions {
                 e = installer.place(c);
             } catch (IOException x) {
                 if (old != null) start(old, null);
-                return CompletableFuture.failedFuture(x);
+                return Io.failed(x);
             }
             all.put(e.id, e);
             start(e, version == null ? Json.obj("reason", "install") : Json.obj("reason", "update", "previousVersion", version));
@@ -614,7 +614,7 @@ public final class Extensions {
         try {
             r = c.page ? handle(c, c.extension, api, args) : content(c, c.extension, api, args);
         } catch (Refused | IllegalArgumentException | Cdp.Failure x) {
-            r = CompletableFuture.failedFuture(x);
+            r = Io.failed(x);
         }
         if (r instanceof CompletableFuture<?> f) f.whenComplete((v, x) -> browser.loop.execute(() -> answer(c, id, v, x)));
         else answer(c, id, r, null);
@@ -864,7 +864,7 @@ public final class Extensions {
         Pending p = new Pending();
         String token = String.valueOf(++nextToken);
         for (Context x : to) if (x.live && x.listens.contains("runtime.onMessage")) p.waiting.add(x);
-        if (p.waiting.isEmpty()) return CompletableFuture.failedFuture(new Refused(GONE));
+        if (p.waiting.isEmpty()) return Io.failed(new Refused(GONE));
         messages.put(token, p);
         JSONObject m = Json.obj("ev", "message", "token", token, "message", message == null ? JSONObject.NULL : message, "sender", sender);
         for (Context x : new ArrayList<>(p.waiting)) x.tell(m);

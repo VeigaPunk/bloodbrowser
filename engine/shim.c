@@ -114,17 +114,26 @@ static const char *after(const char *path, const char *prefix) {
     return path;
 }
 
+static const char *const moved[][2] = {
+    {"/etc/ssl/certs/ca-certificates.crt", "sys/ca.pem"},
+    {"/etc/fonts/fonts.conf", "sys/fonts.conf"},
+    {"/etc/resolv.conf", "sys/resolv.conf"},
+    {"/usr/share/zoneinfo/", "sys/zoneinfo/"},
+};
+
 static int opened(long dir, const char *path, int flags, int mode) {
-    static const char zones[] = "sys/zoneinfo/";
     char other[128];
-    const char *rest = after(path, "/etc/ssl/certs/ca-certificates.crt");
-    long r, n = 0;
-    if (rest && !*rest) path = "sys/ca.pem";
-    else if ((rest = after(path, "/usr/share/zoneinfo/"))) {
-        for (const char *z = zones; *z; z++) other[n++] = *z;
+    long r;
+    for (unsigned i = 0; i < sizeof moved / sizeof *moved; i++) {
+        const char *rest = after(path, moved[i][0]);
+        long n = 0;
+        // Only a folder, which ends in a slash, has more after it.
+        if (!rest || (*rest && rest[-1] != '/')) continue;
+        for (const char *c = moved[i][1]; *c; c++) other[n++] = *c;
         while (*rest && n < (long)sizeof other - 1) other[n++] = *rest++;
         other[n] = 0;
         if (!*rest) path = other;
+        break;
     }
 #if defined(__x86_64__)
     r = call(257, dir, (long)path, flags, mode, 0, 0);

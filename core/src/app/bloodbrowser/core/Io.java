@@ -55,4 +55,18 @@ final class Io {
             throw new IllegalStateException(e);
         }
     }
+
+    /** Everything a stream has left. */
+    static byte[] all(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[16384];
+        for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+        return out.toByteArray();
+    }
+
+    static <T> java.util.concurrent.CompletableFuture<T> failed(Throwable x) {
+        java.util.concurrent.CompletableFuture<T> f = new java.util.concurrent.CompletableFuture<>();
+        f.completeExceptionally(x);
+        return f;
+    }
 }

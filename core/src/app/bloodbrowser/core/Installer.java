@@ -62,7 +62,8 @@ public final class Installer {
         return url.replaceFirst("[?#].*", "").toLowerCase(java.util.Locale.ROOT).matches("https?://.+\\.(crx|xpi|user\\.js)");
     }
 
-    static boolean isGitHub(String url) {
+    /** Whether an address is a repository, which may or may not hold an extension. */
+    public static boolean isGitHub(String url) {
         Matcher m = GITHUB.matcher(url);
         return m.matches() || RELEASE.matcher(url).matches();
     }

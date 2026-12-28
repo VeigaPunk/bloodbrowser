@@ -5,10 +5,11 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'app.bloodbrowser'
-        minSdk 29
+        minSdk 30
         targetSdk 35
         versionCode 1
         versionName '0.1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets.main {
         java.srcDirs += '../../core/src'
@@ -37,4 +38,9 @@ android {
     lint { abortOnError true; checkReleaseBuilds false }
 }
 
-dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+}

@@ -205,6 +205,8 @@ public final class CoreTest implements Browser.Listener {
         until("a download", () -> t.download != null);
         check(t.download != null && Files.readString(t.download.toPath()).equals("saved"), "a file is downloaded");
         check(get(a.screenshot(true)).length > 1000 && new String(get(a.pdf()), 0, 4, StandardCharsets.ISO_8859_1).equals("%PDF"), "a page is kept as PNG and as PDF");
+        String marked = get(a.read("markdown"));
+        check(marked.contains("# ") && marked.contains("](http"), "a page is read as Markdown: " + marked.lines().findFirst().orElse(""));
         Tab bad = get(t.browser.open("http://nothing.invalid/", true));
         until("an error", () -> bad.error() != null);
         System.out.println("        " + bad.error());

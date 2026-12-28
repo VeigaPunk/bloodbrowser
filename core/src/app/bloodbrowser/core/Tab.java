@@ -366,7 +366,21 @@ public final class Tab extends Session {
 
     /** The page for reading: markdown, text, html or its links. */
     public CompletableFuture<String> read(String how) {
+        if (how.equals("markdown")) return read("html").thenCompose(html -> browser.work(() -> markdown(html)));
         return browser.on(() -> tools(null, "read(" + Json.js(how) + ")").thenApply(v -> v instanceof String s ? s : ""));
+    }
+
+    /** The engine writes Markdown of a file, so the page as it is now becomes one. */
+    private String markdown(String html) throws java.io.IOException {
+        java.io.File f = java.io.File.createTempFile("page", ".html", browser.setup.data());
+        try {
+            Io.write(f, ("<!doctype html><meta charset=utf-8><base href=\"" + Extension.attribute(url) + "\">" + html).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            java.util.List<String> args = new java.util.ArrayList<>(java.util.List.of("markdown", "--no-js", f.toURI().toString().replaceFirst("^file:/+", "file:///")));
+            for (String kind : new String[] {"image", "font", "script", "media", "style"}) args.addAll(java.util.List.of("--block", kind));
+            return Engine.run(browser.setup.dir(), browser.setup.program(), args, browser.setup.env(), new java.io.File(browser.setup.data(), "tool.log"));
+        } finally {
+            Io.delete(f);
+        }
     }
 
     public CompletableFuture<byte[]> pdf() {
