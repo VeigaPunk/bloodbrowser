@@ -38,4 +38,33 @@ grep -E ' (E|W) .*(Blood|chromium|cr_)' "$out/logcat.txt" | grep -v 'avc:' | cut
 for f in engine.log agent.log; do echo "== $f"; tail -25 "$out/$f" | cut -c1-300; done
 grep -E 'app\.bloodbrowser|BloodTest|Blood|AndroidRuntime|chromium|cr_' "$out/logcat.txt" | grep -v 'avc:' | tail -6000 > "$out/log.txt"
 rm -f "$out/logcat.txt"
-grep -q '^OK' "$out/tests.txt" && grep -q '^OK' "$out/agent-test.txt" && [ "$agent" = 0 ]
+# The APK that people download is built and signed elsewhere, so the tests above can't drive it.
+# It is put on the device as a person would, given a page to open, and looked at from outside.
+release=0
+if [ -f "$apk/release.apk" ]; then
+  adb uninstall app.bloodbrowser.test >/dev/null
+  adb uninstall app.bloodbrowser >/dev/null
+  adb install "$apk/release.apk" || release=1
+  adb logcat -c
+  adb shell am start -W -n app.bloodbrowser/.MainActivity -a android.intent.action.VIEW -d https://example.com/ | tail -3
+  sleep 25
+  adb exec-out screencap -p > "$out/shots/release-page.png"
+  adb exec-out uiautomator dump /dev/tty > "$out/release-window.xml"
+  # The menu's heading is the page's title, which only a page that loaded has.
+  at=$(python3 -c "
+import re, sys
+m = re.search(r'content-desc=\"Menu\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"', open(sys.argv[1], errors='replace').read())
+print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else print('')" "$out/release-window.xml")
+  [ -n "$at" ] && adb shell input tap $at
+  sleep 3
+  adb exec-out screencap -p > "$out/shots/release-menu.png"
+  adb exec-out uiautomator dump /dev/tty > "$out/release-menu.xml"
+  adb logcat -d > "$out/release-logcat.txt"
+  echo "release apk: engine processes $(adb shell ps -A | grep -c blood), menu at '$at', title $(grep -o 'text="Example Domain"' "$out/release-menu.xml" | head -1)"
+  grep -q 'text="Example Domain"' "$out/release-menu.xml" || release=1
+  grep 'FATAL EXCEPTION' -A12 "$out/release-logcat.txt" | cut -c1-300 && release=1
+  grep -E 'app\.bloodbrowser|Blood' "$out/release-logcat.txt" | grep -v 'avc:' | tail -300 > "$out/release-log.txt"
+  rm -f "$out/release-logcat.txt"
+  echo "release apk: $([ $release = 0 ] && echo works || echo FAILED)"
+fi
+grep -q '^OK' "$out/tests.txt" && grep -q '^OK' "$out/agent-test.txt" && [ "$agent" = 0 ] && [ "$release" = 0 ]
