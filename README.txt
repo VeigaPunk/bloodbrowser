@@ -1,0 +1,2 @@
+Built from commit 879f47e of main with android/build.sh.
+sha256 efe8c30772129421303e1924e2e4ba66f704d785557a2d589384fa6cf82b656c
