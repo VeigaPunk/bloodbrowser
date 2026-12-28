@@ -1,8 +1,6 @@
 package app.bloodbrowser;
 
 import android.content.Context;
-import android.system.ErrnoException;
-import android.system.Os;
 import android.util.Base64;
 
 import java.io.File;
@@ -10,6 +8,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.security.KeyStore;
 import java.util.Collections;
 import java.util.Map;
@@ -56,17 +57,10 @@ final class EngineFolder {
     }
 
     private static void link(String target, String path) throws IOException {
-        try {
-            try {
-                if (Os.readlink(path).equals(target)) return;
-                Os.remove(path);
-            } catch (ErrnoException e) {
-                // There is none yet.
-            }
-            Os.symlink(target, path);
-        } catch (ErrnoException e) {
-            throw new IOException(e);
-        }
+        Path to = Paths.get(target), at = Paths.get(path);
+        if (Files.isSymbolicLink(at) && Files.readSymbolicLink(at).equals(to)) return;
+        Files.deleteIfExists(at);
+        Files.createSymbolicLink(at, to);
     }
 
     static void write(File f, String text) throws IOException {
