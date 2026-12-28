@@ -991,12 +991,18 @@ public final class MainActivity extends Activity implements PageView.Host {
         startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null));
     }
 
+    /** Takes the message away, for a sheet that would come up under it. */
+    void hush() {
+        if (note != null) root.removeView(note);
+        note = null;
+    }
+
     void toast(String text) {
         toast(text, null, null);
     }
 
     void toast(String text, String action, Runnable then) {
-        if (note != null) root.removeView(note);
+        hush();
         LinearLayout l = Ui.row(this);
         l.setBackground(Ui.round(getColor(R.color.ink), dp(12)));
         l.setPadding(dp(16), dp(4), dp(8), dp(4));

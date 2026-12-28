@@ -98,6 +98,7 @@ final class Sheet extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (getContext() instanceof MainActivity a) a.hush();
         panel.setTranslationY(Ui.dp(getContext(), 480));
         panel.animate().translationY(0).setDuration(240).setInterpolator(EASE);
         if (getBackground() != null) {
