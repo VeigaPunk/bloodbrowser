@@ -51,6 +51,21 @@ const browser = await chromium.launch({ cdpUrl: 'ws://127.0.0.1:9222/?token=KEY'
 
 The menu also reads a page as Markdown or text and saves it as a PDF or a picture.
 
+## iPhone and iPad
+
+`ios/` is the same browser for iOS 18.4 and later, as an IPA you sideload with SideStore, AltStore or
+Sideloadly. A free Apple ID signs it for seven days at a time. It installs extensions and scripts from the
+same places, shows popups and side panels, and saves pages as Markdown, PDF or a picture. What differs:
+
+- iOS doesn't let an app start the Blood engine's programs, so pages are shown by WebKit, which is part
+  of iOS. Extensions run on WebKit's own support for them.
+- There is no agent access.
+- An extension's entries for selected text don't show in the menu that iOS puts up over a selection.
+- A sideloaded app can't be made the default browser.
+
+`ios/tools` packages and checks the IPA; `.github/workflows/ios.yml` builds it on a Mac and tests it in a
+simulator. It has not been tried on a real iPhone yet.
+
 ## Good to know
 
 - 64-bit ARM or x86. Every change is tested on emulators of Android 11 and 14: browsing, text

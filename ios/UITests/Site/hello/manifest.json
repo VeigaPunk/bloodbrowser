@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Hello",
+  "version": "1.0",
+  "description": "Greets every fixture page.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["http://localhost/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["http://localhost/*"], "js": ["content.js"] }],
+  "action": { "default_title": "Hello", "default_popup": "popup.html" }
+}
