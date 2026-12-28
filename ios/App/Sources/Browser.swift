@@ -1,4 +1,5 @@
 import BrowserCore
+import os
 import SwiftUI
 import WebKit
 
@@ -197,8 +198,18 @@ final class Browser: NSObject, ObservableObject {
 
     // MARK: Adding extensions and scripts
 
+    /// Doesn't wait for ever for a server that has gone quiet.
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.timeoutIntervalForRequest = 20
+        c.timeoutIntervalForResource = 180
+        return URLSession(configuration: c)
+    }()
+
     static let get: Sources.Get = { url in
-        let (data, response) = try await URLSession.shared.data(from: url)
+        let started = Date()
+        let (data, response) = try await session.data(from: url)
+        Addons.log.info("\(url.host ?? "", privacy: .public) gave \(data.count) bytes in \(Date().timeIntervalSince(started)) s")
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
             throw Trouble(status == 404 ? "There is nothing at \(url.host ?? "that address") under this name" : "\(url.host ?? "The site") answered with an error (\(status))")
         }
@@ -220,7 +231,9 @@ final class Browser: NSObject, ObservableObject {
         getting = Task {
             do {
                 let package = try await Task.detached(operation: make).value
+                Addons.log.info("unpacked \(package.name, privacy: .public), \(package.files.count) files")
                 let c = try await addons.stage(package)
+                Addons.log.info("looked at \(package.name, privacy: .public)")
                 if Task.isCancelled { return }
                 getting = nil
                 place = .offer(c)

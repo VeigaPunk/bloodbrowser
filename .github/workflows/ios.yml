@@ -65,6 +65,9 @@ jobs:
           # The pages the tests open: the simulator reaches the Mac's own localhost.
           cp -R UITests/Site/. build/site/
           (cd build/site/hello && zip -qr ../hello.zip .)
+          for r in searchxxt rosebuttonxxt; do
+            curl -fsSL --retry 5 --retry-all-errors -o "build/site/$r.zip" "https://github.com/VeigaPunk/$r/archive/HEAD.zip"
+          done
           python3 -m http.server 8765 --bind 127.0.0.1 --directory build/site > "$RUNNER_TEMP/shots/server.log" 2>&1 &
           udid=$(xcrun simctl list devices available -j | python3 -c '
           import json, re, sys

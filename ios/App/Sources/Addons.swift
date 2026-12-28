@@ -1,4 +1,5 @@
 import BrowserCore
+import os
 import SwiftUI
 import WebKit
 
@@ -50,6 +51,7 @@ final class Addons: NSObject, ObservableObject {
         let replaces: String?
     }
 
+    nonisolated static let log = Logger(subsystem: "io.github.veigapunk.bloodbrowser", category: "Extensions")
     @Published private(set) var all: [Addon] = []
     let controller = WKWebExtensionController(configuration: .default())
     private unowned let browser: Browser

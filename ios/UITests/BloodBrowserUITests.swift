@@ -63,6 +63,13 @@ final class BloodBrowserUITests: XCTestCase {
         see("Install this?", patience)
     }
 
+    /// Its word that a thing is ready can be gone before a slow simulator looks; what follows shows that it is.
+    private func install() {
+        button("Install").tap()
+        XCTAssertTrue(some("Install this?").waitForNonExistence(timeout: 60), "still asking")
+        Thread.sleep(forTimeInterval: 3)
+    }
+
     func test1Browsing() {
         launch()
         see("A light browser that takes your extensions and scripts")
@@ -165,8 +172,7 @@ final class BloodBrowserUITests: XCTestCase {
         app.links["The gold script"].tap()
         see("Install this?")
         shot("20-script")
-        button("Install").tap()
-        see("Gold is ready")
+        install()
         go(site)
         see("Gold visit 1, 200, answered")
         shot("21-script-at-work")
@@ -185,22 +191,20 @@ final class BloodBrowserUITests: XCTestCase {
         shot("22-write")
         app.buttons.matching(NSPredicate(format: "label == 'Continue'")).allElementsBoundByIndex.last?.tap()
         see("Install this?")
-        button("Install").tap()
+        install()
         go(site)
         see("Written here")
         button("Extensions and scripts").tap()
         shot("23-list")
     }
 
-    /// Real ones from GitHub, both with a side panel.
+    /// Real ones, both with a side panel. The workflow has fetched them from GitHub.
     func test4SidePanels() {
         launch()
         go(site)
-        add("VeigaPunk/searchxxt", 300)
+        add("http://localhost:8765/searchxxt.zip")
         shot("30-search-install")
-        button("Install").tap()
-        see("is ready").firstMatch.tap()
-        Thread.sleep(forTimeInterval: 3)
+        install()
         button("Extensions and scripts").tap()
         button("Search").tap()
         XCTAssertTrue(app.webViews["panel"].waitForExistence(timeout: 30), "no panel")
@@ -208,10 +212,8 @@ final class BloodBrowserUITests: XCTestCase {
         shot("31-search-panel")
         button("Close").tap()
 
-        add("VeigaPunk/rosebuttonxxt", 300)
-        button("Install").tap()
-        see("is ready")
-        Thread.sleep(forTimeInterval: 3)
+        add("http://localhost:8765/rosebuttonxxt.zip")
+        install()
         button("Extensions and scripts").tap()
         button("rosebutton").tap()
         XCTAssertTrue(app.webViews["panel"].waitForExistence(timeout: 30), "no panel")
@@ -219,6 +221,18 @@ final class BloodBrowserUITests: XCTestCase {
         app.staticTexts["Hello from the fixture"].tap()
         Thread.sleep(forTimeInterval: 3)
         shot("33-rosebutton-font")
+    }
+
+    /// By its name on GitHub, over the real network.
+    func test6FromGitHub() {
+        launch()
+        go(site)
+        add("VeigaPunk/searchxxt", 240)
+        shot("50-from-github")
+        install()
+        button("Extensions and scripts").tap()
+        button("About Search").tap()
+        see("From github.com/VeigaPunk/searchxxt")
     }
 
     func test5SettingsAndLight() {
