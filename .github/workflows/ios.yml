@@ -77,7 +77,7 @@ jobs:
           xcodebuild test -project BloodBrowser.xcodeproj -scheme BloodBrowser -destination "id=$udid" -derivedDataPath build/dd \
             -collect-test-diagnostics never -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O > "$RUNNER_TEMP/shots/xcodebuild.log" 2>&1
           code=$?
-          xcrun simctl spawn "$udid" log show --last 30m --style compact --predicate 'subsystem == "com.apple.WebKit" AND category == "Extensions"' > "$RUNNER_TEMP/shots/extensions.log" 2>&1
+          xcrun simctl spawn "$udid" log show --last 30m --info --debug --style compact --predicate 'category == "Extensions" OR (process BEGINSWITH "BloodBrowser" AND eventMessage CONTAINS[c] "extension")' > "$RUNNER_TEMP/shots/extensions.log" 2>&1
           grep -E 'Test Case|error:|\*\* TEST|Executed' "$RUNNER_TEMP/shots/xcodebuild.log"
           exit $code
 

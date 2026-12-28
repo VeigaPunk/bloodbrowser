@@ -55,11 +55,12 @@ final class BloodBrowserUITests: XCTestCase {
         type(address + "\n", into: field)
     }
 
-    private func add(_ link: String) {
+    /// From GitHub it can take a while: the runners share one address, and GitHub makes that one wait.
+    private func add(_ link: String, _ patience: TimeInterval = 90) {
         button("Extensions and scripts").tap()
         button("Add from a link").tap()
         type(link + "\n", into: app.textFields["link"])
-        see("Install this?", 90)
+        see("Install this?", patience)
     }
 
     func test1Browsing() {
@@ -131,6 +132,11 @@ final class BloodBrowserUITests: XCTestCase {
             button("Extensions and scripts").tap()
             button("About Hello").tap()
             shot("11-about")
+            button("Close").tap()
+            button("Extensions and scripts").tap()
+            button("Hello").tap()
+            Thread.sleep(forTimeInterval: 3)
+            shot("11-popup")
             XCTFail("the extension didn't change the page")
         }
         shot("11-extension-at-work")
@@ -190,7 +196,7 @@ final class BloodBrowserUITests: XCTestCase {
     func test4SidePanels() {
         launch()
         go(site)
-        add("VeigaPunk/searchxxt")
+        add("VeigaPunk/searchxxt", 300)
         shot("30-search-install")
         button("Install").tap()
         see("is ready").firstMatch.tap()
@@ -202,7 +208,7 @@ final class BloodBrowserUITests: XCTestCase {
         shot("31-search-panel")
         button("Close").tap()
 
-        add("VeigaPunk/rosebuttonxxt")
+        add("VeigaPunk/rosebuttonxxt", 300)
         button("Install").tap()
         see("is ready")
         Thread.sleep(forTimeInterval: 3)
