@@ -138,6 +138,14 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         failure = Failure(title: "This page didn't load", words: e.localizedDescription)
     }
 
+    /// While an extension's panel is open, taps reach what the extension listens to.
+    func taps() {
+        guard let page, let file = Bundle.main.url(forResource: "taps", withExtension: "js"), let s = try? String(contentsOf: file, encoding: .utf8) else { return }
+        var on = false
+        if case .panel? = browser.place, browser.active === self { on = true }
+        page.evaluateJavaScript("(\(s.replacingOccurrences(of: #"(?m)^//.*\n"#, with: "", options: .regularExpression)))(\(on))", in: nil, in: .world(name: "app")) { _ in }
+    }
+
     func read(_ how: String) async throws -> String {
         guard let page, let file = Bundle.main.url(forResource: "read", withExtension: "js") else { throw Trouble("There is no page here") }
         let answer = try await page.callAsyncJavaScript("return (\(try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: #"^//.*\n"#, with: "", options: .regularExpression)))(how)",
@@ -189,7 +197,10 @@ extension Tab: WKNavigationDelegate {
         browser.save()
     }
 
-    func webView(_ w: WKWebView, didFinish _: WKNavigation!) { if let url { browser.history.add(url, w.title ?? "") } }
+    func webView(_ w: WKWebView, didFinish _: WKNavigation!) {
+        if let url { browser.history.add(url, w.title ?? "") }
+        taps()
+    }
     func webView(_ w: WKWebView, didFail _: WKNavigation!, withError error: Error) { fail(error) }
     func webView(_ w: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: Error) { fail(error) }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) {

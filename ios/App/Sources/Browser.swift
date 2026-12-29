@@ -35,7 +35,12 @@ final class Browser: NSObject, ObservableObject {
 
     @Published private(set) var tabs: [Tab] = []
     @Published private(set) var active: Tab!
-    @Published private(set) var place: Place? { didSet { if let place { last = place } } }
+    @Published private(set) var place: Place? {
+        didSet {
+            if let place { last = place }
+            active?.taps()
+        }
+    }
     /// What the sheet shows, also while it slides away.
     private(set) var last = Place.menu
     /// The sheet is sliding away; the next one has to wait for that.
@@ -123,6 +128,8 @@ final class Browser: NSObject, ObservableObject {
         if old === t { return }
         active = t
         t.wake()
+        old?.taps()
+        t.taps()
         addons.controller.didActivateTab(t, previousActiveTab: old)
         addons.controller.didSelectTabs([t])
         if let old { addons.controller.didDeselectTabs([old]) }

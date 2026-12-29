@@ -218,9 +218,17 @@ final class BloodBrowserUITests: XCTestCase {
         button("rosebutton").tap()
         XCTAssertTrue(app.webViews["panel"].waitForExistence(timeout: 30), "no panel")
         shot("32-rosebutton-panel")
-        app.staticTexts["Hello from the fixture"].tap()
+        let title = app.staticTexts["Hello from the fixture"]
+        title.tap()
         Thread.sleep(forTimeInterval: 3)
-        shot("33-rosebutton-font")
+        shot("33-rosebutton-color")
+        see("rgb(")
+        XCTAssertFalse(some("Cannot determine").exists, "the color was not read")
+        title.press(forDuration: 1)
+        shot("34-rosebutton-selected")
+        title.tap()
+        Thread.sleep(forTimeInterval: 3)
+        shot("35-rosebutton-font")
     }
 
     /// By its name on GitHub, over the real network.
