@@ -2,13 +2,21 @@ import Foundation
 
 /// Fits an extension to WebKit on a phone: a background that may sleep, and the side panel it has no name for.
 enum Panel {
-    static let file = "blood-panel.js", background = "blood-background.js"
+    static let file = "blood-panel.js", worker = "blood-worker.js"
 
     /// Gives the panel's page, if the extension has one.
     static func fit(_ m: inout [String: Any], _ files: inout [String: Data]) -> String? {
         var b = m["background"] as? [String: Any]
         // iPhones keep no background page alive. WebKit wakes it for events instead, when the manifest agrees.
         if b?["persistent"] as? Bool != nil || m["manifest_version"] as? Int == 2, b != nil { b?["persistent"] = false }
+        // Only a browser that Apple has approved gets service workers. The same code runs in a page that sleeps just as well.
+        if let path = (b?["service_worker"] as? String)?.without(#"^\.?/"#) {
+            b?["service_worker"] = nil
+            b?["preferred_environment"] = nil
+            files[worker] = Data(pretend.utf8)
+            let module = b?["type"] as? String == "module"
+            b?["scripts"] = [worker] + (module ? [path] : imported(path, files))
+        }
         defer { if let b { m["background"] = b } }
 
         let names = (m["permissions"] as? [Any] ?? []).compactMap { $0 as? String }
@@ -18,13 +26,6 @@ enum Panel {
         let path = (side ?? bar ?? "").without("^/")
         m["permissions"] = names.filter { $0 != "sidePanel" && $0 != "nativeMessaging" } + ["nativeMessaging"]
         files[file] = Data(shim(path, sidebar: side == nil && !names.contains("sidePanel")).utf8)
-        if let worker = b?["service_worker"] as? String {
-            let original = "/" + worker.without(#"^\.?/"#)
-            files[background] = Data((b?["type"] as? String == "module"
-                ? "import \"/\(file)\";\nimport \(literal(original));\n"
-                : "importScripts(\"/\(file)\", \(literal(original)));\n").utf8)
-            b?["service_worker"] = background
-        }
         if let scripts = b?["scripts"] as? [String] { b?["scripts"] = [file] + scripts }
         // Its own pages find the panel's functions too.
         for (name, data) in files where name.has(#"\.html?$"#, .caseInsensitive) {
@@ -37,6 +38,35 @@ enum Panel {
         }
         return path.isEmpty ? nil : path
     }
+
+    /// What a worker takes in with importScripts, then the worker itself: a page has no such function that waits.
+    static func imported(_ path: String, _ files: [String: Data]) -> [String] {
+        var out: [String] = [], seen: Set<String> = []
+        func add(_ p: String) {
+            guard seen.insert(p).inserted, let text = files[p].map({ String(decoding: $0, as: UTF8.self) }) else { return }
+            for call in text.matches(of: #/importScripts\(([^)]*)\)/#) {
+                for name in call.1.matches(of: #/"([^"]+)"|'([^']+)'/#) { add(beside(path, String(name.1 ?? name.2 ?? ""))) }
+            }
+            out.append(p)
+        }
+        add(path)
+        return out.isEmpty ? [path] : out
+    }
+
+    private static func beside(_ path: String, _ name: String) -> String {
+        if name.hasPrefix("/") { return String(name.dropFirst()) }
+        var parts = Array(path.split(separator: "/").dropLast())
+        for p in name.split(separator: "/") where p != "." { if p == ".." { _ = parts.popLast() } else { parts.append(p) } }
+        return parts.joined(separator: "/")
+    }
+
+    /// What a worker expects around it.
+    private static let pretend = """
+        self.importScripts ??= () => {};
+        self.skipWaiting ??= async () => {};
+        self.clients ??= { claim: async () => {}, matchAll: async () => [], get: async () => undefined, openWindow: async (u) => { await (globalThis.browser ?? chrome).tabs.create({ url: u }); } };
+
+        """
 
     /// Talks to the app, which draws the panel, as if to a program beside the browser.
     static func shim(_ path: String, sidebar: Bool) -> String {

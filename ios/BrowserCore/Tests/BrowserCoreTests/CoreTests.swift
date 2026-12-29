@@ -77,8 +77,11 @@ final class CoreTests: XCTestCase {
         // The panel's functions are there before the extension's own code runs.
         let m = try XCTUnwrap(Package.json(p.files["manifest.json"]!))
         XCTAssertEqual(m["permissions"] as? [String], ["storage", "nativeMessaging"])
-        XCTAssertEqual((m["background"] as? [String: Any])?["service_worker"] as? String, "blood-background.js")
-        XCTAssertEqual(String(decoding: p.files["blood-background.js"]!, as: UTF8.self), "import \"/blood-panel.js\";\nimport \"/bg.js\";\n")
+        XCTAssertNil((m["background"] as? [String: Any])?["service_worker"])
+        XCTAssertEqual((m["background"] as? [String: Any])?["scripts"] as? [String], ["blood-panel.js", "blood-worker.js", "bg.js"])
+        XCTAssertEqual(Panel.imported("sw/main.js", [
+            "sw/main.js": Data("importScripts('a.js', \"/lib/b.js\");\nimportScripts('../c.js')".utf8), "sw/a.js": Data(), "lib/b.js": Data(), "c.js": Data("importScripts('/sw/a.js')".utf8),
+        ]), ["sw/a.js", "lib/b.js", "c.js", "sw/main.js"])
         XCTAssertTrue(String(decoding: p.files["panel.html"]!, as: UTF8.self).contains(#"<head lang="en"><script src="/blood-panel.js"></script><title>"#))
         XCTAssertEqual(Words.missing(["permissions": ["storage", "bookmarks", "https://a/*"]]), ["bookmarks"])
     }

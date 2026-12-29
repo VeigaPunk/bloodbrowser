@@ -35,7 +35,11 @@ final class Browser: NSObject, ObservableObject {
 
     @Published private(set) var tabs: [Tab] = []
     @Published private(set) var active: Tab!
-    @Published private(set) var place: Place?
+    @Published private(set) var place: Place? { didSet { if let place { last = place } } }
+    /// What the sheet shows, also while it slides away.
+    private(set) var last = Place.menu
+    /// The sheet is sliding away; the next one has to wait for that.
+    private var leaving = false
     @Published var editing = false
     @Published private(set) var toast: Toast?
     let history = History()
@@ -163,18 +167,25 @@ final class Browser: NSObject, ObservableObject {
     // MARK: What is open over the page
 
     func show(_ p: Place) {
-        after = nil
-        place = p
+        if !leaving { after = nil; place = p; return }
+        after = { [weak self] in self?.place = p }
+        Task {
+            // SwiftUI doesn't always say when a sheet is gone.
+            try? await Task.sleep(for: .seconds(1.5))
+            if leaving { closed() }
+        }
     }
 
     /// Closes what is open; `then` waits until it is gone.
     func close(then: (() -> Void)? = nil) {
         if place == nil { then?(); return }
         after = then
+        leaving = true
         place = nil
     }
 
     func closed() {
+        leaving = false
         getting?.cancel()
         getting = nil
         let a = after
@@ -182,7 +193,9 @@ final class Browser: NSObject, ObservableObject {
         a?()
     }
 
-    var placing: Binding<Place?> { Binding(get: { self.place }, set: { if $0 == nil { self.place = nil } }) }
+    var placing: Binding<Bool> {
+        Binding(get: { self.place != nil }, set: { if !$0, self.place != nil { self.leaving = true; self.place = nil } })
+    }
 
     func say(_ words: String, _ button: String = "", _ then: @escaping () -> Void = {}) {
         let t = Toast(words: words, button: button, then: then)

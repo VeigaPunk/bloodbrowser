@@ -4,11 +4,12 @@ import SwiftUI
 import WebKit
 
 struct Sheets: View {
-    let place: Browser.Place
     @EnvironmentObject private var browser: Browser
 
-    var body: some View {
-        switch place {
+    var body: some View { content.id(browser.last.id) }
+
+    @ViewBuilder private var content: some View {
+        switch browser.last {
         case .menu: MenuSheet(tab: browser.active, addons: browser.addons)
         case .tabs: TabsSheet()
         case .addons: AddonsSheet(addons: browser.addons)

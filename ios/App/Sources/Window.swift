@@ -32,7 +32,8 @@ private struct Front: View {
         .ignoresSafeArea(.keyboard)
         .overlay { if browser.editing { AddressEditor().transition(.opacity) } }
         .overlay(alignment: .bottom) { if let t = browser.toast { ToastView(toast: t) } }
-        .sheet(item: browser.placing, onDismiss: { browser.closed() }) { p in Sheets(place: p).environmentObject(browser).environmentObject(browser.settings).tint(Look.accent) }
+        // One sheet for all, whose content changes: swapping sheets loses what comes while they move.
+        .sheet(isPresented: browser.placing, onDismiss: { browser.closed() }) { Sheets().environmentObject(browser).environmentObject(browser.settings).tint(Look.accent) }
     }
 
     private var bar: some View {
