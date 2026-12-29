@@ -1,0 +1,60 @@
+# XcodeGen spec: `xcodegen generate` in this folder writes BloodBrowser.xcodeproj (not tracked).
+name: BloodBrowser
+options:
+  deploymentTarget:
+    # WebKit runs web extensions for apps from here on.
+    iOS: "18.4"
+packages:
+  BrowserCore:
+    path: BrowserCore
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    # The Android versionName. Raise CURRENT_PROJECT_VERSION for every published build.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # No team: CI builds for iPhone unsigned and the sideloading tool signs with the person's own Apple ID.
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: ""
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+targets:
+  BloodBrowser:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - App/Resources
+      # The Android app's GM_ functions for scripts.
+      - path: ../core/resources/blood/gm.js
+        buildPhase: resources
+    dependencies:
+      - package: BrowserCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.veigapunk.bloodbrowser
+        INFOPLIST_FILE: App/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_IDENTITY: ""
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+  BloodBrowserUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+        excludes: [Site]
+    dependencies:
+      - target: BloodBrowser
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.veigapunk.bloodbrowser.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  BloodBrowser:
+    build:
+      targets:
+        BloodBrowser: all
+        BloodBrowserUITests: [test]
+    test:
+      targets: [BloodBrowserUITests]
