@@ -1,0 +1,9 @@
+{
+  "tag": "v0.1.0",
+  "title": "Blood Browser 0.1.0",
+  "file": "blood-browser-0.1.0.ipa",
+  "run": 52422186994,
+  "artifact": "blood-browser-ipa",
+  "sha256": "828dc9cffb20fa757c8888236d5220bce6c416915b6a3bb7fff4d70d91f4eefc",
+  "notes": "## iPhone\n\n`blood-browser-0.1.0.ipa` is the iPhone and iPad version, for iOS 18.4 or later. Install it with SideStore, AltStore or Sideloadly, which sign it with your own Apple ID; with a free Apple ID it has to be refreshed every 7 days. It was tested on the iPhone simulator, not yet on a real iPhone.\n\nSHA-256: `828dc9cffb20fa757c8888236d5220bce6c416915b6a3bb7fff4d70d91f4eefc`\n"
+}
