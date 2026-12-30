@@ -137,6 +137,7 @@ public final class CoreTest implements Browser.Listener {
         TESTS.put("searchxxt", CoreTest::searchxxt);
         TESTS.put("rosebuttonxxt", CoreTest::rosebutton);
         TESTS.put("api", CoreTest::api);
+        TESTS.put("downloads", CoreTest::downloads);
         TESTS.put("scripts", CoreTest::scripts);
         TESTS.put("amazing-amazon", CoreTest::amazon);
         TESTS.put("youtube-script", CoreTest::youtube);
@@ -211,12 +212,49 @@ public final class CoreTest implements Browser.Listener {
         until("a download", () -> t.download != null);
         check(t.download != null && Files.readString(t.download.toPath()).equals("saved"), "a file is downloaded");
         check(get(a.screenshot(true)).length > 1000 && new String(get(a.pdf()), 0, 4, StandardCharsets.ISO_8859_1).equals("%PDF"), "a page is kept as PNG and as PDF");
+        a.resize(412, 780, 2.5);
+        untilJs(a, "Math.abs(devicePixelRatio-2.5)<0.01", "the view's own scale");
+        a.setDesktop(true);
+        untilJs(a, "innerWidth>900", "a desktop page is laid out wide");
+        a.setDesktop(false);
+        untilJs(a, "Math.abs(devicePixelRatio-2.5)<0.01 && innerWidth>=400 && innerWidth<=420", "turning desktop off gives back the view's size and scale");
         String marked = get(a.read("markdown"));
         check(marked.contains("# ") && marked.contains("](http"), "a page is read as Markdown: " + marked.lines().findFirst().orElse(""));
         Tab bad = get(t.browser.open("http://nothing.invalid/", true));
         until("an error", () -> bad.error() != null);
         System.out.println("        " + bad.error());
         bad.close();
+        // Long-pressing a field focuses it and selects what can be replaced or pasted over.
+        JSONObject np = new JSONObject(js(a, "(()=>{const el=document.querySelector('#name');el.value='hello world';getSelection().selectAllChildren(document.querySelector('p'));el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})})()"));
+        JSONObject fsel = get(a.selectField(np.getDouble("x"), np.getDouble("y")));
+        check(fsel.optBoolean("field") && fsel.optString("text").equals("hello world"), "a long press selects the text of the field pressed: " + fsel);
+        a.type("pasted");
+        untilJs(a, "document.querySelector('#name').value==='pasted'", "pasting into a field replaces its selection");
+        JSONObject ep = new JSONObject(js(a, "(()=>{const el=document.querySelector('#name');el.value='';const r=el.getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})})()"));
+        JSONObject esel = get(a.selectField(ep.getDouble("x"), ep.getDouble("y")));
+        check(esel.optBoolean("field") && esel.optString("text").isEmpty(), "an empty field still offers the field menu: " + esel);
+        a.type("from clipboard");
+        untilJs(a, "document.querySelector('#name').value==='from clipboard'", "an empty field can be pasted into");
+        JSONObject pp = new JSONObject(js(a, "(()=>{const p=document.createElement('input');p.type='password';p.id='pw';p.value='secret';document.querySelector('#name').after(p);const r=p.getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})})()"));
+        JSONObject psel = get(a.selectField(pp.getDouble("x"), pp.getDouble("y")));
+        check(psel.optBoolean("field") && psel.optString("text").isEmpty(), "a password field offers pasting without showing its text: " + psel);
+        // Sites whose tabs are closed keep localStorage and cookies unless their origins are also cleared.
+        String other = SITE.replace("127.0.0.1", "localhost");
+        Tab closed = t.open(other + "/second");
+        js(closed, "(()=>{localStorage.setItem('token','stays');document.cookie='lc=1';return true})()");
+        js(a, "(()=>{localStorage.setItem('openToken','open');document.cookie='oc=1';return true})()");
+        closed.close();
+        until("the closed tab to go", () -> !t.browser.tabs().contains(closed));
+        get(t.browser.clearData(List.of(other + "/second", "https://" + "a".repeat(32) + ".blood.invalid/")));
+        Tab back = t.open(other + "/second");
+        check(js(back, "String(localStorage.getItem('token'))").equals("null") && !js(back, "document.cookie").contains("lc=1"),
+                "site data of a closed tab is cleared: " + js(back, "localStorage.length + '/' + document.cookie"));
+        back.close();
+        a.navigate(SITE + "/second");
+        until("the open origin reloaded", () -> a.url().endsWith("/second") && !a.loading());
+        check(js(a, "String(localStorage.getItem('openToken'))").equals("null") && !js(a, "document.cookie").contains("oc=1"),
+                "site data of an open tab's origin is cleared");
+        get(t.browser.clearData());
         System.out.println("        " + count[0] + " pictures");
     }
 
@@ -270,7 +308,7 @@ public final class CoreTest implements Browser.Listener {
                 { // with a comment
                   "manifest_version": 3, "name": "__MSG_name__", "version": "1", "default_locale": "en",
                   "permissions": ["storage", "tabs", "scripting", "alarms", "notifications", "cookies", "webNavigation", "activeTab", "contextMenus", "offscreen", "webRequest", "idle"],
-                  "host_permissions": ["http://127.0.0.1/*"], "optional_host_permissions": ["https://example.org/*"],
+                  "host_permissions": ["http://127.0.0.1/*"], "optional_host_permissions": ["https://example.org/*"], "optional_permissions": ["clipboardRead"],
                   "background": {"service_worker": "sw.js"}, "action": {"default_popup": "popup.html"},
                   "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"], "css": ["content.css"], "all_frames": true, "run_at": "document_start"},
                     {"matches": ["http://127.0.0.1/*"], "js": ["main.js"], "world": "MAIN"}],
@@ -344,6 +382,11 @@ public final class CoreTest implements Browser.Listener {
         js(p, "chrome.alarms.create('soon',{when:Date.now()+50})");
         untilJs(p, "0||(window.l??=0,chrome.runtime.sendMessage({do:'log'}).then(x=>window.l=x),String(window.l).includes('alarm soon'))", "an alarm");
         check(js(p, "chrome.permissions.request({origins:['https://example.org/*']})").equals("true") && t.asked.toString().contains("example.org"), "more permissions are asked for: " + t.asked);
+        check(js(p, "chrome.permissions.request({permissions:['clipboardRead']})").equals("true")
+                && t.asked.toString().contains("Read what you copy and paste") && !t.asked.toString().contains("clipboardRead")
+                && js(p, "chrome.permissions.contains({permissions:['clipboardRead']})").equals("true")
+                && Extension.grantInWords("unmappedPermission").equals("unmappedPermission"),
+                "an optional permission is asked in words and granted by its name: " + t.asked);
         check(js(p, "chrome.permissions.request({permissions:['downloads']}).catch(e=>e.message)").contains("manifest"), "but only those in the manifest");
         check(js(p, "(async()=>{const r=await fetch('" + SITE + "/plain');return r.status+await r.text()+r.headers.get('x-test')})()").equals("200plainyes"), "a page of an extension reads a site it may");
         check(js(p, "(async()=>{const r=await fetch('" + SITE + "/stream'),d=r.body.getReader(),o=[];let t=0;for(;;){const x=await d.read();if(x.done)break;o.push(new TextDecoder().decode(x.value))}return o.length>1&&o.join('')})()").equals("012"), "piece by piece as it comes");
@@ -369,8 +412,42 @@ public final class CoreTest implements Browser.Listener {
         a.navigate(SITE + "/page");
         untilJs(a, "document.title==='Fixture'&&document.readyState==='complete'", "the page again");
         check(js(a, "String(document.documentElement.dataset.seen)").equals("undefined"), "off means off");
+        Extension again = t.install(zip(dir), "api.zip");
+        check(!again.enabled(), "updating an extension that is off keeps it off");
+        a.navigate(SITE + "/page?after-update");
+        untilJs(a, "document.title==='Fixture'&&location.search==='?after-update'&&document.readyState==='complete'", "the page after updating an extension that is off");
+        Thread.sleep(300);
+        check(js(a, "String(document.documentElement.dataset.seen)").equals("undefined") && js(a, "Object.prototype.hasOwnProperty.call(window,'fromMain')").equals("false"),
+                "updating an extension that is off does not run its scripts");
+        t.browser.extensions.remove(again);
+        until("removed", () -> { try { return !get(t.browser.extensions.list()).contains(again); } catch (Exception x) { return false; } });
+    }
+
+    static void downloads(CoreTest t) throws Exception {
+        check(Installer.canInstall("https://example.org/pack.zip?raw=1") && Installer.canInstall("https://example.org/tool.js#top")
+                && !Installer.canInstall("https://example.org/page.html"), "zip and plain js links are installable files");
+        Path dir = Files.createTempDirectory("downloads");
+        Files.writeString(dir.resolve("manifest.json"), """
+                {"manifest_version": 3, "name": "Download test", "version": "1",
+                 "permissions": ["downloads", "cookies"], "host_permissions": ["http://127.0.0.1/*"],
+                 "action": {"default_popup": "popup.html"}}""");
+        Files.writeString(dir.resolve("popup.html"), "<!doctype html><title>Download</title>");
+        Extension e = t.install(zip(dir), "downloads.zip");
+        t.open(SITE + "/page");
+        t.browser.extensions.click(e);
+        ExtensionPage p = until("the popup", () -> t.page != null && t.page.isPopup() ? t.page : null);
+        untilJs(p, "document.readyState==='complete'", "the popup's page");
+        js(p, "chrome.cookies.set({url:'" + SITE + "/',name:'session',value:'s3cret'})");
+        t.download = null;
+        js(p, "chrome.downloads.download({url:'" + SITE + "/cookie-file',filename:'cookie.txt'})");
+        until("an authenticated download", () -> t.download != null);
+        check(Files.readString(t.download.toPath()).contains("session=s3cret"), "a download carries cookies for its address");
+        t.download = null;
+        js(p, "chrome.downloads.download({url:'" + SITE + "/cookie-redirect',filename:'redirect.txt'})");
+        until("a redirected download", () -> t.download != null);
+        check(!Files.readString(t.download.toPath()).contains("s3cret"), "cookies do not follow a redirect to another host");
+        p.close();
         t.browser.extensions.remove(e);
-        until("removed", () -> { try { return !get(t.browser.extensions.list()).contains(e); } catch (Exception x) { return false; } });
     }
 
     static final java.util.concurrent.atomic.AtomicInteger busy = new java.util.concurrent.atomic.AtomicInteger();
@@ -389,6 +466,11 @@ public final class CoreTest implements Browser.Listener {
         a.navigate(SITE + "/page");
         until("the page", () -> a.title().equals("Fixture") && !a.loading());
         check(js(a, "typeof mine").equals("undefined"), "it keeps to the sites it was given");
+        t.browser.extensions.setSites(plain, List.of("", "  "));
+        until("the site override cleared", () -> plain.sites().equals(List.of("*://*/*")));
+        Thread.sleep(200);
+        a.navigate(SITE + "/page");
+        untilJs(a, "window.mine===1", "an empty sites box runs the script on its own sites again");
         Extension gm = t.install(("""
                 // ==UserScript==
                 // @name        GM test
@@ -489,6 +571,20 @@ public final class CoreTest implements Browser.Listener {
             // Busy the first time it is asked, as real servers sometimes are.
             if (path.equals("/busy.js") && busy.getAndIncrement() == 0) {
                 x.sendResponseHeaders(503, -1);
+                x.close();
+                return;
+            }
+            if (path.equals("/cookie-file") || path.equals("/cookie-land")) {
+                String cookie = String.valueOf(x.getRequestHeaders().getFirst("Cookie"));
+                byte[] b = cookie.getBytes(StandardCharsets.UTF_8);
+                x.sendResponseHeaders(!path.equals("/cookie-file") || cookie.contains("session=s3cret") ? 200 : 401, b.length);
+                x.getResponseBody().write(b);
+                x.close();
+                return;
+            }
+            if (path.equals("/cookie-redirect")) {
+                x.getResponseHeaders().set("Location", SITE.replace("127.0.0.1", "localhost") + "/cookie-land");
+                x.sendResponseHeaders(302, -1);
                 x.close();
                 return;
             }

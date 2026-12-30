@@ -18,14 +18,17 @@ import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import app.bloodbrowser.core.Extension;
 import app.bloodbrowser.core.Extensions;
 import app.bloodbrowser.core.Installer;
+import app.bloodbrowser.core.Match;
 
 /** Everything about extensions and scripts: using, adding, checking and removing them. */
 final class ExtensionSheets {
@@ -179,25 +182,63 @@ final class ExtensionSheets {
         wait(all.fetch(address));
     }
 
+    private static final long MOST_FILE = 128L << 20;
+
     /** From a file manager, a share sheet or the picker. */
     void open(Uri file) {
         String name = a.name(file);
         CompletableFuture<byte[]> bytes = new CompletableFuture<>();
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AtomicReference<InputStream> live = new AtomicReference<>();
         new Thread(() -> {
             try (InputStream in = a.getContentResolver().openInputStream(file); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
                 if (in == null) throw new IOException("That file can't be read");
-                android.os.FileUtils.copy(in, out);
+                live.set(in);
+                if (cancelled.get()) throw new IOException("Cancelled");
+                byte[] buffer = new byte[65536];
+                long size = 0;
+                for (int n; (n = in.read(buffer)) > 0; ) {
+                    if (cancelled.get()) throw new IOException("Cancelled");
+                    size += n;
+                    if (size > MOST_FILE) throw new IOException("Files over 128 MB can't be added here");
+                    out.write(buffer, 0, n);
+                }
+                if (cancelled.get()) throw new IOException("Cancelled");
                 bytes.complete(out.toByteArray());
             } catch (IOException | SecurityException e) {
                 bytes.completeExceptionally(e);
+            } finally {
+                live.set(null);
             }
         }, "read").start();
-        wait(bytes.thenCompose(b -> all.open(b, name)));
+        wait(bytes.thenCompose(b -> {
+            if (!cancelled.get()) return all.open(b, name);
+            CompletableFuture<Installer.Candidate> no = new CompletableFuture<>();
+            no.completeExceptionally(new IOException("Cancelled"));
+            return no;
+        }), () -> {
+            cancelled.set(true);
+            InputStream in = live.get();
+            if (in != null) new Thread(() -> {
+                try {
+                    in.close();
+                } catch (IOException e) {
+                    // The reader closes it too.
+                }
+            }, "close").start();
+        });
     }
 
     private void wait(CompletableFuture<Installer.Candidate> coming) {
+        wait(coming, null);
+    }
+
+    private void wait(CompletableFuture<Installer.Candidate> coming, Runnable cancel) {
         boolean[] gone = {false};
-        Sheet s = new Sheet(a, "Getting it ready", 0, true, () -> gone[0] = true);
+        Sheet s = new Sheet(a, "Getting it ready", 0, true, () -> {
+            gone[0] = true;
+            if (cancel != null) cancel.run();
+        });
         FrameLayout f = new FrameLayout(a);
         f.setPadding(0, a.dp(12), 0, a.dp(32));
         ProgressBar p = new ProgressBar(a);
@@ -241,7 +282,7 @@ final class ExtensionSheets {
         })), p);
         LinearLayout.LayoutParams bottom = Ui.wide(a, 20, 20);
         bottom.bottomMargin = a.dp(16);
-        s.panel.addView(b, bottom);
+        l.addView(b, bottom);
         a.root.addView(s);
     }
 
@@ -341,12 +382,32 @@ final class ExtensionSheets {
         FrameLayout box = new FrameLayout(a);
         box.setPadding(a.dp(20), 0, a.dp(20), 0);
         box.addView(f);
-        new AlertDialog.Builder(a).setTitle("Sites it runs on").setMessage("One pattern a line, such as *://*.example.com/*").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
-            from.close();
-            all.setSites(e, Arrays.asList(f.getText().toString().trim().split("\\s+")));
-        }).setNeutralButton("Script's own", (d, w) -> {
+        AlertDialog dialog = new AlertDialog.Builder(a).setTitle("Sites it runs on").setMessage("One pattern a line, such as *://*.example.com/*").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Save", null).setNeutralButton("Script's own", (d, w) -> {
             from.close();
             all.setSites(e, List.of());
         }).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            List<String> sites = new ArrayList<>();
+            for (String token : f.getText().toString().trim().split("\\s+")) {
+                if (token.isEmpty()) continue;
+                String p = token.equals("*") ? "*://*/*" : token;
+                if (!p.contains("://") && !p.equals("<all_urls>") && !(p.length() > 2 && p.startsWith("/") && p.endsWith("/"))) p = "*://" + p;
+                if (p.length() > 2 && p.startsWith("/") && p.endsWith("/")) {
+                    try {
+                        java.util.regex.Pattern.compile(p.substring(1, p.length() - 1));
+                    } catch (java.util.regex.PatternSyntaxException x) {
+                        f.setError("Not a site pattern: " + token);
+                        return;
+                    }
+                } else if (Match.regex(p) == null) {
+                    f.setError("Not a site pattern: " + token);
+                    return;
+                }
+                sites.add(p);
+            }
+            dialog.dismiss();
+            from.close();
+            all.setSites(e, sites);
+        });
     }
 }

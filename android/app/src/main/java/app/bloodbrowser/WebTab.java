@@ -32,19 +32,27 @@ import app.bloodbrowser.core.Tab;
 final class WebTab implements Tab.Outside {
     /** Asks a page whether something with sound is on. */
     private static final String PLAYING = "[...document.querySelectorAll('video,audio')].some(m=>!m.paused&&!m.ended&&!m.muted&&m.readyState>2)";
-    private static final long LOOK = 2000;
+    private static final long LOOK = 2000, LOOK_IDLE = 20_000;
 
     /** Chromium stops the video of a view it thinks is out of sight, so this one never says so. */
     static final class Page extends WebView {
         boolean stays;
+        Runnable active;
 
         Page(Context c) {
             super(c);
         }
 
         @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (active != null) active.run();
+        }
+
+        @Override
         protected void onWindowVisibilityChanged(int visibility) {
             super.onWindowVisibilityChanged(stays ? View.VISIBLE : visibility);
+            if (visibility == View.VISIBLE && active != null) active.run();
         }
     }
 
@@ -55,6 +63,7 @@ final class WebTab implements Tab.Outside {
     private final List<Runnable> scripts = new ArrayList<>();
     private boolean loading, playing, held, ended, shown;
     private String error, icon = "";
+    private final Runnable looking = this::look;
     /** A video that fills the screen, and how to end it. */
     View full;
     private WebChromeClient.CustomViewCallback fullEnd;
@@ -66,6 +75,7 @@ final class WebTab implements Tab.Outside {
         context = new MutableContextWrapper(app.themed());
         view = new Page(context);
         view.stays = app.settings().getBoolean("background", true);
+        view.active = this::soon;
         WebSettings s = view.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -82,7 +92,7 @@ final class WebTab implements Tab.Outside {
         view.setWebChromeClient(new Chrome());
         view.setDownloadListener((url, agent, disposition, type, length) -> download(url, agent, disposition, type));
         renew(() -> tab.outside(this));
-        App.MAIN.postDelayed(this::look, LOOK);
+        App.MAIN.postDelayed(looking, LOOK);
     }
 
     /** Tells pages whether dark is preferred. From Android 13 the view goes by its context's theme. */
@@ -153,6 +163,7 @@ final class WebTab implements Tab.Outside {
 
     void end() {
         ended = true;
+        App.MAIN.removeCallbacks(looking);
         PlayService.quiet(app, this);
         view.stopLoading();
         view.destroy();
@@ -167,17 +178,33 @@ final class WebTab implements Tab.Outside {
 
     /* Playing on */
 
+    private boolean active() {
+        MainActivity screen = app.relay.screen;
+        return screen != null && screen.web() == this && view.getParent() != null && view.getWindowVisibility() == View.VISIBLE;
+    }
+
+    private void later(long delay) {
+        if (ended) return;
+        App.MAIN.removeCallbacks(looking);
+        App.MAIN.postDelayed(looking, delay);
+    }
+
+    private void soon() {
+        later(LOOK);
+    }
+
     /** Looks whether something plays, so that Android lets it go on when the app is left. */
     private void look() {
         if (ended) return;
+        later(active() || isPlaying() ? LOOK : LOOK_IDLE);
         view.evaluateJavascript(PLAYING, v -> {
             if (ended || held) return;
-            boolean now = "true".equals(v);
-            if (now && view.stays) PlayService.playing(app, this);
-            else if (playing && !now) PlayService.paused(app, this);
+            boolean now = "true".equals(v), was = playing;
             playing = now;
+            if (now && view.stays) PlayService.playing(app, this);
+            else if (was && !now) PlayService.paused(app, this);
+            if (now != was) later(active() || isPlaying() ? LOOK : LOOK_IDLE);
         });
-        App.MAIN.postDelayed(this::look, LOOK);
     }
 
     boolean isPlaying() {
@@ -198,6 +225,16 @@ final class WebTab implements Tab.Outside {
         if (!on) view.onResume();
         if (on) PlayService.paused(app, this);
         else PlayService.playing(app, this);
+        later(LOOK);
+    }
+
+    /** Pauses media and lets go of a hold without playing it again, for Stop on the notification. */
+    void stopPlaying() {
+        if (ended) return;
+        boolean was = held;
+        held = playing = false;
+        view.evaluateJavascript("document.querySelectorAll('video,audio').forEach(m=>{m.__held=false;if(!m.paused)HTMLMediaElement.prototype.pause.call(m)})", null);
+        if (was) view.onResume();
     }
 
     boolean leaveFull() {

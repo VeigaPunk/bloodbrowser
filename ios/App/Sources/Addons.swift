@@ -22,6 +22,8 @@ final class Addon: ObservableObject, Identifiable {
     @Published var badge = ""
     let home: URL
     var context: WKWebExtensionContext?
+    /// The last context loaded, kept so removing a disabled extension can still clear what it saved.
+    var lastContext: WKWebExtensionContext?
     var icon: UIImage?
     /// What a script keeps with GM_setValue.
     lazy var values: [String: Any] = (try? JSONSerialization.jsonObject(with: Data(contentsOf: home.appendingPathComponent("values.json")))) as? [String: Any] ?? [:]
@@ -112,14 +114,17 @@ final class Addons: NSObject, ObservableObject {
         let files = folder.appendingPathComponent("files", isDirectory: true)
         if FileManager.default.fileExists(atPath: files.path) { _ = try FileManager.default.replaceItemAt(files, withItemAt: c.staging) } else { try FileManager.default.moveItem(at: c.staging, to: files) }
         var r = Addon.Record(id: p.id, name: p.name, version: p.version, details: p.details, source: p.source, script: p.script, panel: p.panel)
+        r.enabled = old?.record.enabled ?? true
+        r.panelOnClick = old?.record.panelOnClick ?? false
         r.permissions = old?.record.permissions ?? []
         r.patterns = old?.record.patterns ?? []
         let a = Addon(r, folder)
+        a.lastContext = old?.lastContext
         a.save()
         all.removeAll { $0.id == p.id }
         all.append(a)
         all.sort { $0.record.name.lowercased() < $1.record.name.lowercased() }
-        if a.isScript { browser.scripts.refresh() } else { try await load(a) }
+        if a.isScript { browser.scripts.refresh() } else if r.enabled { try await load(a) } else { a.icon = (try? await WKWebExtension(resourceBaseURL: a.files))?.icon(for: CGSize(width: 48, height: 48)) }
         return a
     }
 
@@ -138,6 +143,7 @@ final class Addons: NSObject, ObservableObject {
         for p in a.record.permissions { c.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission(rawValue: p)) }
         for m in a.record.patterns { if let m = try? WKWebExtension.MatchPattern(string: m) { c.setPermissionStatus(.grantedExplicitly, for: m) } }
         a.context = c
+        a.lastContext = c
         try controller.load(c)
         objectWillChange.send()
     }
@@ -158,10 +164,18 @@ final class Addons: NSObject, ObservableObject {
     }
 
     func remove(_ a: Addon) async {
-        if let c = a.context, let kept = await controller.dataRecord(ofTypes: WKWebExtensionController.allExtensionDataTypes, for: c) {
+        var context = a.context ?? a.lastContext
+        if context == nil, !a.isScript, let e = try? await WKWebExtension(resourceBaseURL: a.files) {
+            let made = WKWebExtensionContext(for: e)
+            made.uniqueIdentifier = a.id
+            if let base = URL(string: "webkit-extension://\(a.id)/") { made.baseURL = base }
+            context = made
+        }
+        if let context, let kept = await controller.dataRecord(ofTypes: WKWebExtensionController.allExtensionDataTypes, for: context) {
             await controller.removeData(ofTypes: WKWebExtensionController.allExtensionDataTypes, from: [kept])
         }
         unload(a)
+        a.lastContext = nil
         all.removeAll { $0 === a }
         try? FileManager.default.removeItem(at: a.home)
         if a.isScript { browser.scripts.refresh() }

@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 
 /** One page of the engine: a tab, or a page of an extension that has no tab. */
 public abstract class Session {
@@ -79,6 +81,7 @@ public abstract class Session {
     final Map<Integer, Context> contexts = new LinkedHashMap<>();
     final Map<String, Frame> frames = new LinkedHashMap<>();
     private final List<Runnable> waiting = new ArrayList<>();
+    private final List<String> ownedFiles = new ArrayList<>();
     private int nextFrame = 1;
 
     Screen screen;
@@ -126,6 +129,51 @@ public abstract class Session {
         for (Context c : new ArrayList<>(contexts.values())) drop(c);
         contexts.clear();
         frames.clear();
+        List<String> files = new ArrayList<>(ownedFiles);
+        ownedFiles.clear();
+        // Uploads may still be closing in the engine; only remove their copies once it has let go.
+        if (!files.isEmpty()) {
+            try {
+                browser.loop.schedule(() -> deleteFiles(files), 5, TimeUnit.SECONDS);
+            } catch (RejectedExecutionException e) {
+                deleteFiles(files);
+            }
+        }
+    }
+
+    /** Temporary copies made for this page's file inputs, deleted once the page has ended. */
+    public void ownFiles(List<String> files) {
+        if (files.isEmpty()) return;
+        Runnable add = () -> {
+            if (closed) deleteFiles(files);
+            else ownedFiles.addAll(files);
+        };
+        try {
+            browser.loop.execute(add);
+        } catch (RejectedExecutionException e) {
+            add.run();
+        }
+    }
+
+    private void deleteFiles(List<String> files) {
+        Runnable clean = () -> {
+            for (String path : files) {
+                File f = new File(path);
+                if (f.delete()) {
+                    File dir = f.getParentFile();
+                    if (dir != null) {
+                        dir.delete();
+                        File root = dir.getParentFile();
+                        if (root != null) root.delete();
+                    }
+                }
+            }
+        };
+        try {
+            browser.io.execute(clean);
+        } catch (RejectedExecutionException e) {
+            clean.run();
+        }
     }
 
     /** Tells the page which colors its reader prefers. */
@@ -558,6 +606,11 @@ public abstract class Session {
     /** Selects the word there; answers with the selection's text and its two ends. */
     public CompletableFuture<JSONObject> selectWord(double x, double y) {
         return ask(null, "word(" + x + "," + y + ")");
+    }
+
+    /** Focuses the field at x, y and selects a word or its contents; a field with no text still answers. */
+    public CompletableFuture<JSONObject> selectField(double x, double y) {
+        return ask(null, "fieldAt(" + x + "," + y + ")");
     }
 
     public CompletableFuture<JSONObject> dragSelection(boolean end, double x, double y) {

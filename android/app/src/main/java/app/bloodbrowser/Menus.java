@@ -17,6 +17,8 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import app.bloodbrowser.core.Browser;
@@ -51,6 +53,10 @@ final class Menus {
     }
 
     void main() {
+        if (tab == null) {
+            a.ensureTab();
+            return;
+        }
         String url = tab.url();
         boolean blank = url.equals("about:blank");
         Sheet s = sheet(blank ? "Menu" : tab.title(), 0);
@@ -106,6 +112,7 @@ final class Menus {
         w.setMinHeight(a.dp(48));
         w.setPadding(a.dp(8), 0, a.dp(8), 0);
         row.addView(w);
+        row.setTag(w);
         row.setBackground(Ui.press(a, null, 0));
         row.setOnClickListener(v -> w.toggle());
         return row;
@@ -220,23 +227,31 @@ final class Menus {
             details[0] = d;
             l.addView(d);
         };
-        l.addView(check(R.drawable.ic_agent, "Let a computer use a browser here", "A separate one, without your tabs, sign-ins or extensions", agent.isOn(), on -> {
+        Switch[] toggle = new Switch[1];
+        boolean[] resetting = {false};
+        View row = check(R.drawable.ic_agent, "Let a computer use a browser here", "A separate one, without your tabs, sign-ins or extensions", agent.isOn(), on -> {
+            if (resetting[0]) return;
             if (on) a.mayNotify();
             new Thread(() -> {
                 String wrong = null;
                 try {
                     if (on) agent.start();
                     else agent.stop();
-                } catch (IOException e) {
+                } catch (IOException | RuntimeException e) {
                     wrong = e.getMessage();
                 }
                 String w = wrong;
                 App.MAIN.post(() -> {
+                    resetting[0] = true;
+                    toggle[0].setChecked(agent.isOn());
+                    resetting[0] = false;
                     if (w != null) a.toast("It didn't start: " + w);
                     fill.run();
                 });
             }, "agent").start();
-        }));
+        });
+        toggle[0] = (Switch) row.getTag();
+        l.addView(row);
         fill.run();
     }
 
@@ -283,8 +298,8 @@ final class Menus {
         l.addView(check(R.drawable.ic_pause, "Keep playing in the background", "For Chromium tabs opened from now on", a.app.settings().getBoolean("background", true),
                 on -> a.app.settings().edit().putBoolean("background", on).apply()));
         l.addView(item(s, R.drawable.ic_globe, "Make this the default browser", null, () -> a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))));
-        l.addView(item(s, R.drawable.ic_trash, "Clear browsing data", "Cookies, site data and history", () -> new AlertDialog.Builder(a).setTitle("Clear browsing data?")
-                .setMessage("You'll be signed out of websites. Extensions, scripts and what they keep stay.").setNegativeButton("Cancel", null).setPositiveButton("Clear", (d, w) -> clear()).show()));
+        l.addView(item(s, R.drawable.ic_trash, "Clear browsing data", "Cookies, cached files, site data and history", () -> new AlertDialog.Builder(a).setTitle("Clear browsing data?")
+                .setMessage("Cookies, cached files and site data will be deleted and your history will be cleared. You'll be signed out of websites. Extensions, scripts and what they keep stay.").setNegativeButton("Cancel", null).setPositiveButton("Clear", (d, w) -> clear()).show()));
         TextView t = Ui.text(a, "Blood Browser for Android " + Browser.VERSION + "\nEngine: Blood Browser 0.1.12 by context.dev, MIT license", 12, R.color.muted);
         t.setPadding(a.dp(20), a.dp(16), a.dp(20), 0);
         l.addView(t);
@@ -292,10 +307,12 @@ final class Menus {
     }
 
     private void clear() {
+        List<String> urls = new ArrayList<>();
+        for (History.Page p : a.app.history().find("", Integer.MAX_VALUE)) urls.add(p.url());
         a.app.history().clear();
         CookieManager.getInstance().removeAllCookies(null);
         WebStorage.getInstance().deleteAllData();
-        App.main(a.browser.clearData(), v -> a.toast("Browsing data cleared"), x -> a.toast("That didn't work: " + x.getMessage()));
+        App.main(a.browser.clearData(urls), v -> a.toast("Browsing data cleared"), x -> a.toast("That didn't work: " + x.getMessage()));
     }
 
     private void licenses() {

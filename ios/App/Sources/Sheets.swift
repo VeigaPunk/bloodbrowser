@@ -333,30 +333,35 @@ private struct PageSheet: View {
         }
     }
 
-    private func keep(_ end: String, _ make: @escaping (Data) throws -> Data) {
+    private func keep(_ end: String, _ make: @escaping @Sendable (Data) throws -> Data) {
         browser.close {
             Task {
                 do {
                     guard let page = tab.page else { throw Trouble("There is no page here") }
-                    browser.keep(try make(try await page.pdf()), named: tab.name + "." + end)
+                    let pdf = try await page.pdf()
+                    let data = try await Task.detached { try make(pdf) }.value
+                    await browser.keep(data, named: tab.name + "." + end)
                 } catch { browser.say("That didn't work: \(error.localizedDescription)") }
             }
         }
     }
 
     /// The PDF is one tall sheet, so its picture is the whole page's.
-    private static func picture(of pdf: Data) throws -> Data {
+    private nonisolated static func picture(of pdf: Data) throws -> Data {
         guard let sheet = PDFDocument(data: pdf)?.page(at: 0) else { throw Trouble("The page can't be drawn") }
         let size = sheet.bounds(for: .mediaBox).size
+        guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite else { throw Trouble("The page can't be drawn") }
+        // Very long pages get coarser, and neither side goes past 16,384 pixels, or the picture would not fit in memory.
+        let scale = min(2, (40_000_000 / max(1, size.width * size.height)).squareRoot(), 16_384 / size.width, 16_384 / size.height)
+        let pixels = CGSize(width: max(1, (size.width * scale).rounded(.down)), height: max(1, (size.height * scale).rounded(.down)))
         let format = UIGraphicsImageRendererFormat()
-        // Very long pages get coarser, or the picture would not fit in memory.
-        format.scale = max(0.5, min(2, (40_000_000 / max(1, size.width * size.height)).squareRoot()))
+        format.scale = 1
         format.opaque = true
-        return UIGraphicsImageRenderer(size: size, format: format).pngData { c in
+        return UIGraphicsImageRenderer(size: pixels, format: format).pngData { c in
             UIColor.white.setFill()
-            c.fill(CGRect(origin: .zero, size: size))
-            c.cgContext.translateBy(x: 0, y: size.height)
-            c.cgContext.scaleBy(x: 1, y: -1)
+            c.fill(CGRect(origin: .zero, size: pixels))
+            c.cgContext.translateBy(x: 0, y: pixels.height)
+            c.cgContext.scaleBy(x: pixels.width / size.width, y: -pixels.height / size.height)
             sheet.draw(with: .mediaBox, to: c.cgContext)
         }
     }
@@ -369,7 +374,7 @@ private struct TextSheet: View {
     var body: some View {
         Panel(title: title, scrolls: false, tools: {
             IconButton(symbol: "doc.on.doc", says: "Copy") { UIPasteboard.general.string = text; browser.close { browser.say("Copied") } }
-            IconButton(symbol: "arrow.down.to.line", says: "Save") { browser.close { browser.keep(Data(text.utf8), named: "\(browser.active.name).\(end)") } }
+            IconButton(symbol: "arrow.down.to.line", says: "Save") { browser.close { Task { await browser.keep(Data(text.utf8), named: "\(browser.active.name).\(end)") } } }
         }) { LongText(text: text, mono: title != "Text") }
     }
 }
@@ -379,19 +384,24 @@ struct LongText: UIViewRepresentable {
     let text: String
     var mono = true
 
+    private var font: UIFont {
+        mono ? UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .regular)) : .preferredFont(forTextStyle: .body)
+    }
+
     func makeUIView(context: Context) -> UITextView {
         let v = UITextView()
         v.isEditable = false
         v.backgroundColor = .clear
         v.textColor = UIColor(Look.ink)
-        v.font = mono ? .monospacedSystemFont(ofSize: 13, weight: .regular) : .preferredFont(forTextStyle: .body)
+        v.font = font
+        v.adjustsFontForContentSizeCategory = true
         v.textContainerInset = UIEdgeInsets(top: 8, left: 15, bottom: 24, right: 15)
         v.accessibilityIdentifier = "text"
         v.text = text
         return v
     }
 
-    func updateUIView(_: UITextView, context: Context) {}
+    func updateUIView(_ v: UITextView, context: Context) { v.font = font }
 }
 
 private struct SettingsSheet: View {

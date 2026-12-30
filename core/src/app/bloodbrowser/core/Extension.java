@@ -81,6 +81,7 @@ public final class Extension {
     /** Where a script runs, as match patterns; the person can change them. */
     public List<String> sites() {
         List<String> own = Json.strings(state.optJSONArray("sites"));
+        own.removeIf(s -> s.trim().isEmpty());
         if (!own.isEmpty()) return own;
         JSONObject s = Json.at(manifest, "user_script");
         List<String> list = Json.strings(s.optJSONArray("matches"));
@@ -115,6 +116,23 @@ public final class Extension {
         return best == null ? null : file(best);
     }
 
+    private static final Map<String, String> GRANT_WORDS = Map.of(
+            "tabs", "See the addresses and titles of your tabs",
+            "activeTab", "Read the page you're on when you use it",
+            "cookies", "Read and change cookies of the sites it may use",
+            "downloads", "Save files to your device",
+            "notifications", "Show notifications",
+            "webNavigation", "See which pages you visit",
+            "clipboardRead", "Read what you copy and paste",
+            "clipboardWrite", "Change what you copy and paste",
+            "bookmarks", "Read and change your bookmarks",
+            "history", "Read and change your browsing history");
+
+    /** What one permission lets an extension do, or its name when there are no words for it. */
+    public static String grantInWords(String permission) {
+        return GRANT_WORDS.getOrDefault(permission, permission);
+    }
+
     /** One line for each thing it may do. */
     public List<String> grantsInWords() {
         List<String> list = new ArrayList<>();
@@ -131,15 +149,7 @@ public final class Extension {
         }
         if (all) list.add("Read and change your data on all websites");
         else if (!names.isEmpty()) list.add("Read and change your data on " + String.join(", ", names));
-        Map<String, String> words = Map.of(
-                "tabs", "See the addresses and titles of your tabs",
-                "activeTab", "Read the page you're on when you use it",
-                "cookies", "Read and change cookies of the sites it may use",
-                "downloads", "Save files to your device",
-                "notifications", "Show notifications",
-                "webNavigation", "See which pages you visit",
-                "clipboardRead", "Read what you copy and paste");
-        for (String p : permissions()) if (words.containsKey(p) && !(all && p.equals("activeTab"))) list.add(words.get(p));
+        for (String p : permissions()) if (GRANT_WORDS.containsKey(p) && !(all && p.equals("activeTab"))) list.add(grantInWords(p));
         return list;
     }
 

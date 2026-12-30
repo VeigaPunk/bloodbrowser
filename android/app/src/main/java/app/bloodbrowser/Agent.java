@@ -57,12 +57,34 @@ final class Agent {
         try {
             cdp = Engine.server(e.dir, "./blood", List.of("serve", "--cdp", "--port=" + CDP, "--proxy-server=" + socks.url()), env, log);
             mcp = Engine.server(e.dir, "./blood", List.of("serve", "--mcp", "--port", "" + MCP), env, log);
-        } catch (IOException x) {
+            listen(cdp, CDP);
+            listen(mcp, MCP);
+            app.startForegroundService(new Intent(app, AgentService.class));
+        } catch (IOException | RuntimeException x) {
             stop();
             throw x;
         }
         token = key;
-        app.startForegroundService(new Intent(app, AgentService.class));
+    }
+
+    /** Waits for a server to take its port; one whose port is taken exits instead of serving. */
+    private static void listen(Process process, int port) throws IOException {
+        long until = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < until) {
+            if (!process.isAlive()) throw new IOException("port " + port + " is already in use");
+            try (java.net.Socket socket = new java.net.Socket()) {
+                socket.connect(new java.net.InetSocketAddress("127.0.0.1", port), 200);
+                return;
+            } catch (IOException e) {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException x) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("The agent start was interrupted", x);
+                }
+            }
+        }
+        throw new IOException("nothing answered on port " + port);
     }
 
     synchronized void stop() {

@@ -51,6 +51,18 @@ public final class App extends Application {
         n.createNotificationChannel(new NotificationChannel(WORKING, "Working in the background", NotificationManager.IMPORTANCE_LOW));
         agent = new Agent(this);
         applyTheme();
+        File chosen = new File(getCacheDir(), "chosen");
+        File[] left = chosen.listFiles();
+        if (left != null && left.length > 0) new Thread(() -> {
+            for (File f : left) delete(f);
+            chosen.delete();
+        }, "chosen-clean").start();
+    }
+
+    private static void delete(File f) {
+        File[] inside = f.listFiles();
+        if (inside != null) for (File x : inside) delete(x);
+        f.delete();
     }
 
     /* Dark unless the user says otherwise: "dark", "light" or "system". */
@@ -103,21 +115,40 @@ public final class App extends Application {
     /** Starts the engine with the first screen; later calls find it running. */
     synchronized CompletableFuture<Void> start() {
         if (started != null) return started;
-        started = new CompletableFuture<>();
+        CompletableFuture<Void> f = new CompletableFuture<>();
+        started = f;
         new Thread(() -> {
+            Browser b = null;
             try {
                 EngineFolder engine = EngineFolder.prepare(this);
-                Browser b = new Browser(new Browser.Setup(engine.dir, "./blood", engine.env, List.of(), new File(getFilesDir(), "browser"),
+                b = new Browser(new Browser.Setup(engine.dir, "./blood", engine.env, List.of(), new File(getFilesDir(), "browser"),
                         Locale.getDefault().toLanguageTag(), engine.zone), relay);
                 b.setVideo(this::isVideo);
                 b.setDark(isDark());
-                browser = b;
-                b.start().whenComplete((v, x) -> { if (x != null) started.completeExceptionally(x); else started.complete(null); });
+                Browser mine = b;
+                synchronized (App.this) {
+                    browser = mine;
+                }
+                mine.start().whenComplete((v, x) -> {
+                    if (x != null) {
+                        mine.stop();
+                        synchronized (App.this) {
+                            if (browser == mine) browser = null;
+                        }
+                        f.completeExceptionally(x);
+                    } else {
+                        f.complete(null);
+                    }
+                });
             } catch (Exception e) {
-                started.completeExceptionally(e);
+                if (b != null) b.stop();
+                synchronized (App.this) {
+                    if (browser == b) browser = null;
+                }
+                f.completeExceptionally(e);
             }
         }, "start").start();
-        return started;
+        return f;
     }
 
     private History history;

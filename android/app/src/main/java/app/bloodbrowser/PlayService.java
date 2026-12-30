@@ -12,6 +12,9 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.SystemClock;
+
+import java.util.Objects;
 
 /**
  * Keeps the app running while a Chromium tab plays, and gives the lock screen and headphones
@@ -19,11 +22,15 @@ import android.os.PowerManager;
  */
 public final class PlayService extends Service {
     private static final int ID = 1;
+    private static final long AWAKE_FOR = 4 * 3600_000L, AWAKE_REFRESH = 3600_000L;
     private static WebTab tab;
     private static PlayService running;
 
     private MediaSession session;
     private PowerManager.WakeLock awake;
+    private long awakeAt;
+    private boolean shown, shownOn;
+    private String shownTitle, shownHost;
 
     static void playing(App app, WebTab t) {
         if (tab == t && running != null && running.awake.isHeld()) {
@@ -91,12 +98,15 @@ public final class PlayService extends Service {
     }
 
     private void halt() {
-        if (tab != null) tab.hold(true);
+        WebTab t = tab;
+        tab = null;
+        if (t != null) t.stopPlaying();
         end();
     }
 
     private void end() {
         awake.release();
+        shown = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         running = null;
@@ -105,10 +115,25 @@ public final class PlayService extends Service {
     private void show() {
         if (tab == null) return;
         boolean on = tab.isPlaying();
-        if (on) awake.acquire(4 * 3600_000L);
-        else awake.release();
-        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, tab.tab.title())
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, MainActivity.host(tab.tab.url())).build());
+        String title = tab.tab.title(), host = MainActivity.host(tab.tab.url());
+        boolean same = shown && on == shownOn && Objects.equals(title, shownTitle) && Objects.equals(host, shownHost);
+        shown = true;
+        shownOn = on;
+        shownTitle = title;
+        shownHost = host;
+        if (on) {
+            // Refresh the timed lock well before it runs out, rather than on every look.
+            long now = SystemClock.elapsedRealtime();
+            if (!awake.isHeld() || now - awakeAt >= AWAKE_REFRESH) {
+                awake.acquire(AWAKE_FOR);
+                awakeAt = now;
+            }
+        } else if (awake.isHeld()) {
+            awake.release();
+        }
+        if (same) return;
+        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, host).build());
         session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP)
                 .setState(on ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, on ? 1 : 0).build());
         getSystemService(NotificationManager.class).notify(ID, notification());

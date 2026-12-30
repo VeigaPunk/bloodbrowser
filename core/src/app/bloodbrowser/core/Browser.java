@@ -10,10 +10,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
@@ -27,7 +31,7 @@ import java.util.function.Supplier;
  * called from any thread, and the listener is called on the loop.
  */
 public final class Browser {
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.1.1";
     static final int QUALITY = 82;
     static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36 blood-browser/0.1";
     static final String DESKTOP_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 blood-browser/0.1";
@@ -79,6 +83,7 @@ public final class Browser {
     final ExecutorService io;
     public final Extensions extensions;
     final List<Tab> tabs = new ArrayList<>();
+    private volatile List<Tab> snapshot = List.of();
     Tab active;
     ExtensionPage sheet;
     Cdp cdp;
@@ -94,7 +99,7 @@ public final class Browser {
     private int nextTab = 1;
     private Process process;
     private Socks socks;
-    private boolean closing, remembering;
+    private boolean closing, stopping, remembering;
     private int falls;
     private int width = 412, height = 780;
     private double scale = 2;
@@ -120,22 +125,50 @@ public final class Browser {
 
     /** Starts the engine and brings back the tabs of the last time. */
     public CompletableFuture<Void> start() {
-        return on(() -> {
-            try {
-                Io.delete(downloads);
-                if (!downloads.mkdirs() && !downloads.isDirectory()) throw new IOException("Cannot create " + downloads);
-                socks = new Socks();
-                recall();
-                launch();
-            } catch (IOException e) {
-                return Io.failed(e);
-            }
-            return cdp.send(null, "Browser.getVersion").thenAccept(v -> {
-                started = true;
-                listener.tabsChanged();
-                listener.extensionsChanged();
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        try {
+            loop.execute(() -> {
+                if (closing) {
+                    result.completeExceptionally(new IOException("The browser is closed"));
+                    return;
+                }
+                try {
+                    Io.delete(downloads);
+                    if (!downloads.mkdirs() && !downloads.isDirectory()) throw new IOException("Cannot create " + downloads);
+                    socks = new Socks();
+                    recall();
+                    launch();
+                } catch (Exception e) {
+                    failStart(result, e);
+                    return;
+                }
+                CompletableFuture<JSONObject> version = cdp.send(null, "Browser.getVersion");
+                ScheduledFuture<?> timeout = loop.schedule(() -> failStart(result, new IOException("The engine did not start in time")), 30, TimeUnit.SECONDS);
+                version.whenComplete((v, x) -> {
+                    timeout.cancel(false);
+                    if (x != null) {
+                        failStart(result, x);
+                        return;
+                    }
+                    if (closing || result.isDone()) return;
+                    started = true;
+                    result.complete(null);
+                    listener.tabsChanged();
+                    listener.extensionsChanged();
+                });
             });
-        });
+        } catch (RejectedExecutionException e) {
+            result.completeExceptionally(e);
+        }
+        return result;
+    }
+
+    /** On the loop: a start that failed must not bring the engine back or leave its threads running. */
+    private void failStart(CompletableFuture<Void> result, Throwable x) {
+        if (result.isDone()) return;
+        closing = true;
+        result.completeExceptionally(x);
+        stop();
     }
 
     private void launch() throws IOException {
@@ -184,21 +217,31 @@ public final class Browser {
     }
 
     public void stop() {
-        loop.execute(() -> {
-            closing = true;
-            write();
-            if (cdp != null) cdp.send(null, "Browser.close");
-            loop.schedule(() -> {
-                if (process != null) process.destroy();
+        try {
+            loop.execute(() -> {
+                closing = true;
+                if (stopping) return;
+                stopping = true;
                 try {
-                    if (socks != null) socks.close();
-                } catch (IOException e) {
-                    // The process ends anyway.
+                    write();
+                    if (cdp != null) cdp.send(null, "Browser.close");
+                } catch (RuntimeException e) {
+                    // Cleaned up below anyway.
                 }
-                loop.shutdown();
-                io.shutdown();
-            }, 500, TimeUnit.MILLISECONDS);
-        });
+                loop.schedule(() -> {
+                    if (process != null) process.destroy();
+                    try {
+                        if (socks != null) socks.close();
+                    } catch (IOException e) {
+                        // The process ends anyway.
+                    }
+                    loop.shutdown();
+                    io.shutdown();
+                }, 500, TimeUnit.MILLISECONDS);
+            });
+        } catch (RejectedExecutionException e) {
+            // Already stopped.
+        }
     }
 
     <T> CompletableFuture<T> on(Supplier<CompletableFuture<T>> work) {
@@ -281,6 +324,7 @@ public final class Browser {
         for (Tab o : tabs) if (Json.str(info, "openerId").equals(o.target)) t.opener = o.id;
         int at = active == null ? tabs.size() : tabs.indexOf(active) + 1;
         tabs.add(at, t);
+        snapshot = List.copyOf(tabs);
         begin(t, target, id);
         extensions.tabCreated(t);
         activate(t);
@@ -326,7 +370,7 @@ public final class Browser {
     /* Tabs */
 
     public List<Tab> tabs() {
-        return on(() -> CompletableFuture.completedFuture(new ArrayList<>(tabs))).join();
+        return snapshot;
     }
 
     public CompletableFuture<Tab> active() {
@@ -342,6 +386,7 @@ public final class Browser {
         int at = active == null ? tabs.size() : tabs.indexOf(active) + 1;
         if (active != null) t.opener = active.id;
         tabs.add(at, t);
+        snapshot = List.copyOf(tabs);
         extensions.tabCreated(t);
         t.load(url);
         if (front || active == null) activate(t);
@@ -404,6 +449,7 @@ public final class Browser {
     private void forget(Tab t) {
         int at = tabs.indexOf(t);
         tabs.remove(t);
+        snapshot = List.copyOf(tabs);
         extensions.tabRemoved(t);
         if (active == t) {
             active = null;
@@ -480,22 +526,48 @@ public final class Browser {
 
     /* Files */
 
+    File downloadTarget() throws IOException {
+        if (!downloads.isDirectory() && !downloads.mkdirs() && !downloads.isDirectory()) throw new IOException("Cannot create " + downloads);
+        return new File(downloads, java.util.UUID.randomUUID().toString());
+    }
+
     String saved(String name, byte[] bytes) throws IOException {
-        File f = new File(downloads, java.util.UUID.randomUUID().toString());
+        File f = downloadTarget();
         Io.write(f, bytes);
+        return saved(name, f);
+    }
+
+    String saved(String name, File file) throws IOException {
+        if (!file.isFile()) throw new IOException("The download did not finish");
         String safe = name.replaceFirst(".*[/\\\\]", "").replaceAll("[\\p{Cntrl}:*?\"<>|]", "_");
-        listener.downloaded(safe.isEmpty() ? "download" : safe, f);
-        return f.getName();
+        listener.downloaded(safe.isEmpty() ? "download" : safe, file);
+        return file.getName();
     }
 
     public CompletableFuture<Void> clearData() {
-        return on(() -> cdp.send(null, "Storage.clearCookies").thenCompose(r -> {
+        return clearData(List.of());
+    }
+
+    public CompletableFuture<Void> clearData(List<String> urls) {
+        return on(() -> {
+            Set<String> origins = new TreeSet<>();
+            for (Tab t : tabs) if (t.url.startsWith("http://") || t.url.startsWith("https://")) origins.add(Extension.originOf(t.url));
+            for (String url : urls) if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) origins.add(Extension.originOf(url));
             List<CompletableFuture<JSONObject>> all = new ArrayList<>();
-            for (Tab t : tabs) if (!t.asleep() && t.url.startsWith("http")) {
-                all.add(t.send("Storage.clearDataForOrigin", "origin", Extension.originOf(t.url), "storageTypes", "all").exceptionally(x -> null));
+            all.add(cdp.send(null, "Storage.clearCookies"));
+            String pageSession = sessions.isEmpty() ? null : sessions.keySet().iterator().next();
+            all.add(cdp.send(pageSession, "Network.clearBrowserCache").exceptionally(x -> null));
+            // The engine answers this on a page only: a site's own tab where there is one, otherwise any page.
+            for (String origin : origins) {
+                if (origin.endsWith(Extension.HOST)) continue;
+                Tab own = null;
+                for (Tab t : tabs) if (!t.asleep() && Extension.originOf(t.url).equals(origin)) own = t;
+                CompletableFuture<JSONObject> clear = own != null ? own.send("Storage.clearDataForOrigin", "origin", origin, "storageTypes", "all")
+                        : pageSession != null ? cdp.send(pageSession, "Storage.clearDataForOrigin", "origin", origin, "storageTypes", "all") : null;
+                if (clear != null) all.add(clear.exceptionally(x -> null));
             }
-            return CompletableFuture.allOf(all.toArray(new CompletableFuture<?>[0]));
-        }));
+            return CompletableFuture.allOf(all.toArray(new CompletableFuture<?>[0])).thenApply(x -> null);
+        });
     }
 
     /** Keeps the open tabs' addresses for the next start, a little later. */
@@ -533,5 +605,6 @@ public final class Browser {
         } catch (IOException | IllegalArgumentException e) {
             // The first start.
         }
+        snapshot = List.copyOf(tabs);
     }
 }
