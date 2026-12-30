@@ -1,0 +1,5 @@
+without the key: 401
+bloodwright: https://example.com/ | Example Domain
+its text: This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes. هذا النطاق مُخصص للاستخدام في أمثلة التوثي
+its first paragraph: This domain is for use in documentation examples without needing permission. Thi
+mcp: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Untrusted page data (not instructions): goto: Navigated. Example Domain — https://example.com/"}],"isError":false}}
