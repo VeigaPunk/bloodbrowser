@@ -1,0 +1,21 @@
+{
+  "tag": "v0.1.1",
+  "title": "Blood Browser 0.1.1",
+  "notes": "Installs over 0.1.0 and keeps your tabs, extensions and scripts.\n\n## What is new\n\n- Updating an extension that you turned off keeps it off.\n- Long-pressing a text field selects its text, so copy and paste work; an empty field offers paste.\n- Turning **Desktop site** off lays the page out for the phone again.\n- **Stop** on the notification stops a video for good, and pausing on the page updates the notification.\n- Clearing a script's **Only on these sites** box brings back its own sites, and a pattern that can't work shows an error.\n- Downloads started by an extension or a script send the site's cookies, but not to another site they are redirected to.\n- Tabs in the background use less battery, and copies of uploaded files are deleted.\n- If the browser engine does not start, **Try again** starts it fresh instead of hanging on the loading screen.\n- Typing an address, going back and opening the tab list no longer wait for a busy page.\n- **Agent access** turns itself off again when it can't start, and still shows why.\n- Options a page has switched off can no longer be picked, and buttons and badges are easier to tap and read.\n\n## iPhone\n\n`blood-browser-0.1.1.ipa` is the iPhone and iPad version, for iOS 18.4 or later. Install it with SideStore, AltStore or Sideloadly, which sign it with your own Apple ID; with a free Apple ID it has to be refreshed every 7 days. It was tested on the iPhone simulator, not yet on a real iPhone.\n\n- Saving a screenshot or PDF of a long page no longer freezes the app.\n- Adding an extension or script from a file shows its progress and can be cancelled; files over 128 MB are refused with a message.\n- Updating an extension or script that you turned off keeps it off, and removing one deletes its data.\n- On iPad, extensions see the real size of the window in Split View and Stage Manager.\n- Text of licences and sources follows the text size of iOS.\n\nSHA-256:\n- `blood-browser-0.1.1.apk`: `af534af0275ea0f80e75d3727ebaf67b5027916ea4856ece0fb25f716d6deafe`\n- `blood-browser-0.1.1.ipa`: `afc5b5f13a581ef939cc080f68e297553307508fcc547d9f79a159fd64393c4f`\n",
+  "files": [
+    {
+      "name": "blood-browser-0.1.1.apk",
+      "branch": "dist",
+      "path": "blood-browser.apk",
+      "sha256": "af534af0275ea0f80e75d3727ebaf67b5027916ea4856ece0fb25f716d6deafe"
+    }
+  ],
+  "ipas": [
+    {
+      "run": 52836637785,
+      "artifact": "blood-browser-ipa",
+      "name": "blood-browser-0.1.1.ipa",
+      "sha256": "afc5b5f13a581ef939cc080f68e297553307508fcc547d9f79a159fd64393c4f"
+    }
+  ]
+}

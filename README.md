@@ -8,9 +8,9 @@ with **extensions and userscripts** you can add from a link or a file.
 
 ## Install
 
-Download [blood-browser-0.1.0.apk](https://github.com/VeigaPunk/bloodbrowser/releases/latest/download/blood-browser-0.1.0.apk)
+Download [blood-browser-0.1.1.apk](https://github.com/VeigaPunk/bloodbrowser/releases/latest/download/blood-browser-0.1.1.apk)
 from [Releases](https://github.com/VeigaPunk/bloodbrowser/releases/latest) on the phone and open it. Android asks once whether the app you downloaded it with may install
-apps. It needs Android 11 or later. [The notes](docs/releases/0.1.0.md) say what was tested and
+apps. It needs Android 11 or later. [The notes](docs/releases/0.1.1.md) say what was tested and
 carry the file's checksum.
 
 ## Extensions and scripts
