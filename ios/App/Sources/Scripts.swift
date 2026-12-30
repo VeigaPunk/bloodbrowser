@@ -69,7 +69,7 @@ final class Scripts: NSObject, WKScriptMessageHandlerWithReply {
             case "gm.fetch": return (try await fetch(args.first as? [String: Any] ?? [:], script, from: m.frameInfo.securityOrigin.host), nil)
             case "gm.download":
                 let got = try await load(["url": text(0), "cookies": true], script, from: m.frameInfo.securityOrigin.host)
-                browser.keep(got.0, named: text(1).isEmpty ? got.1.suggestedFilename ?? "download" : text(1))
+                await browser.keep(got.0, named: text(1).isEmpty ? got.1.suggestedFilename ?? "download" : text(1))
             default: throw Trouble("Not supported: \(name)")
             }
             return (nil, nil)

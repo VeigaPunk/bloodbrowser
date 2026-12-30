@@ -39,11 +39,13 @@ import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.MimeTypeMap;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -121,14 +123,18 @@ public final class MainActivity extends Activity implements PageView.Host {
             browser = app.browser;
             if (failed != null) stage.removeView(failed);
             failed = null;
-            if (browser.tabs().isEmpty()) browser.open("about:blank", true);
+            ensureTab();
             tabsChanged();
             extensionsChanged();
             Runnable then = waiting;
             waiting = null;
             if (then != null) then.run();
         }, x -> fail("The engine didn't start", x.getMessage(), "Try again", () -> {
-            app.started = null;
+            if (failed != null) stage.removeView(failed);
+            failed = null;
+            synchronized (app) {
+                if (app.started != null && app.started.isDone()) app.started = null;
+            }
             begin();
         }));
     }
@@ -152,7 +158,7 @@ public final class MainActivity extends Activity implements PageView.Host {
             if (stream != null) data = stream;
             else if (text != null) {
                 String url = text.replaceFirst("(?s).*?(https?://\\S+).*", "$1");
-                later(() -> { if (Installer.canInstall(url)) new ExtensionSheets(this).fetch(url); else visit(text.contains("://") ? url : text, true); });
+                later(() -> { if (Installer.isPackage(url)) new ExtensionSheets(this).fetch(url); else visit(text.contains("://") ? url : text, true); });
                 return;
             }
         }
@@ -236,11 +242,12 @@ public final class MainActivity extends Activity implements PageView.Host {
         badge = Ui.line(Ui.text(this, "", 10, R.color.on_accent));
         badge.setPadding(dp(4), 0, dp(4), 0);
         badge.setMinWidth(dp(16));
+        badge.setMinHeight(dp(16));
         badge.setMaxWidth(dp(32));
         badge.setGravity(Gravity.CENTER);
         badge.setVisibility(View.GONE);
-        FrameLayout.LayoutParams bp = Ui.at(Ui.WRAP, dp(16), Gravity.TOP | Gravity.END);
-        bp.topMargin = dp(5);
+        FrameLayout.LayoutParams bp = Ui.at(Ui.WRAP, Ui.WRAP, Gravity.TOP | Gravity.END);
+        bp.topMargin = dp(2);
         bp.setMarginEnd(dp(3));
         puzzle.addView(badge, bp);
         bar.addView(puzzle);
@@ -258,8 +265,8 @@ public final class MainActivity extends Activity implements PageView.Host {
         address = Ui.line(Ui.text(this, "", 15, R.color.ink));
         pill.addView(address, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         again = Ui.icon(this, R.drawable.ic_reload, "Reload", v -> { if (tab != null) { if (tab.loading()) tab.stop(); else tab.reload(); } });
-        pill.addView(again, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        bar.addView(pill, new LinearLayout.LayoutParams(0, dp(44), 1));
+        pill.addView(again, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        bar.addView(pill, new LinearLayout.LayoutParams(0, dp(48), 1));
 
         FrameLayout tabs = new FrameLayout(this);
         tabs.setBackground(Ui.press(this, null, dp(24)));
@@ -382,10 +389,29 @@ public final class MainActivity extends Activity implements PageView.Host {
         return h == null ? url : h.replaceFirst("^www\\.", "");
     }
 
+    private boolean openingBlank;
+
+    void ensureTab() {
+        if (browser == null || openingBlank || !browser.tabs().isEmpty()) return;
+        openingBlank = true;
+        App.main(browser.open("about:blank", true), t -> openingBlank = false, x -> openingBlank = false);
+    }
+
     void tabsChanged() {
         if (browser == null) return;
+        ensureTab();
+        if (browser.tabs().isEmpty()) return;
         App.main(browser.active(), t -> {
+            if (browser == null) return;
             List<Tab> all = browser.tabs();
+            if (all.isEmpty()) {
+                ensureTab();
+                return;
+            }
+            if (t == null) {
+                all.get(0).activate();
+                return;
+            }
             count.setText(all.size() > 99 ? "∞" : "" + all.size());
             tabsButton.setContentDescription(all.size() == 1 ? "1 tab" : all.size() + " tabs");
             app.keepWebTabs(all);
@@ -526,6 +552,18 @@ public final class MainActivity extends Activity implements PageView.Host {
     private void fillTabs() {
         List<Tab> all = browser.tabs();
         tabRows.removeAllViews();
+        if (all.isEmpty()) {
+            Runnable fresh = () -> {
+                close(tabs);
+                ensureTab();
+            };
+            LinearLayout r = Ui.item(this, R.drawable.ic_add, "No open tabs", null, v -> fresh.run());
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
+            p.setMarginStart(dp(8));
+            r.addView(Ui.fit(Ui.button(this, "New tab", false, v -> fresh.run())), p);
+            tabRows.addView(r);
+            return;
+        }
         for (Tab t : all) {
             boolean blank = t.url().equals("about:blank");
             ImageView i = new ImageView(this);
@@ -550,7 +588,11 @@ public final class MainActivity extends Activity implements PageView.Host {
     /* The address field */
 
     void edit() {
-        if (browser == null || tab == null) return;
+        if (browser == null) return;
+        if (tab == null) {
+            ensureTab();
+            return;
+        }
         omnibox = new Omnibox();
         root.addView(omnibox, Ui.at(Ui.FILL, Ui.FILL, Gravity.FILL));
         omnibox.field.requestFocus();
@@ -830,31 +872,38 @@ public final class MainActivity extends Activity implements PageView.Host {
         b.setOnCancelListener(d -> p.chosen(list, null));
         if (options != null) {
             CharSequence[] names = new CharSequence[options.length()];
-            boolean[] on = new boolean[names.length];
+            boolean[] on = new boolean[names.length], disabled = new boolean[names.length];
             int chosen = -1;
             for (int i = 0; i < names.length; i++) {
                 JSONObject o = options.optJSONObject(i);
                 String group = o.optString("group");
                 names[i] = group.isEmpty() ? o.optString("text") : group + " › " + o.optString("text");
                 on[i] = o.optBoolean("selected");
+                disabled[i] = o.optBoolean("disabled");
                 if (on[i]) chosen = i;
             }
             if (kind.equals("multiple")) {
-                b.setMultiChoiceItems(names, on, (d, i, yes) -> on[i] = yes);
+                b.setMultiChoiceItems(names, on, (d, i, yes) -> {
+                    if (disabled[i]) ((AlertDialog) d).getListView().setItemChecked(i, on[i]);
+                    else on[i] = yes;
+                });
                 b.setPositiveButton("Done", (d, w) -> {
                     JSONArray all = new JSONArray();
                     for (int i = 0; i < on.length; i++) if (on[i]) all.put(options.optJSONObject(i).optInt("index"));
                     p.chosen(list, all);
                 });
                 b.setNegativeButton("Cancel", (d, w) -> p.chosen(list, null));
+                ListView listView = b.show().getListView();
+                listView.setAdapter(choiceAdapter(b.getContext(), names, disabled, android.R.layout.select_dialog_multichoice));
+                for (int i = 0; i < on.length; i++) listView.setItemChecked(i, on[i]);
             } else {
-                b.setSingleChoiceItems(names, chosen, (d, i) -> {
-                    if (options.optJSONObject(i).optBoolean("disabled")) return;
+                b.setSingleChoiceItems(choiceAdapter(b.getContext(), names, disabled, android.R.layout.select_dialog_singlechoice), chosen, (d, i) -> {
+                    if (disabled[i]) return;
                     p.chosen(list, options.optJSONObject(i).optInt("index"));
                     d.dismiss();
                 });
+                b.show();
             }
-            b.show();
             return;
         }
         java.time.LocalDate day = java.time.LocalDate.now();
@@ -900,8 +949,23 @@ public final class MainActivity extends Activity implements PageView.Host {
         }
     }
 
+    /** Rows of a page's select dialog: what is disabled is greyed out and can't be picked. */
+    private ArrayAdapter<CharSequence> choiceAdapter(Context context, CharSequence[] names, boolean[] disabled, int layout) {
+        return new ArrayAdapter<CharSequence>(context, layout, names) {
+            @Override public boolean isEnabled(int position) {
+                return !disabled[position];
+            }
+
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                View v = super.getView(position, convertView, parent);
+                v.setAlpha(disabled[position] ? 0.35f : 1f);
+                return v;
+            }
+        };
+    }
+
     /** The engine wants files it can open, so what's chosen is copied to where it can. */
-    void chooseFiles(boolean several, Consumer<List<String>> answer) {
+    void chooseFiles(Session p, boolean several, Consumer<List<String>> answer) {
         try {
             pick(several, uris -> new Thread(() -> {
                 List<String> paths = new ArrayList<>();
@@ -909,12 +973,16 @@ public final class MainActivity extends Activity implements PageView.Host {
                     File to = new File(getCacheDir(), "chosen/" + java.util.UUID.randomUUID() + "/" + name(u).replace('/', '_'));
                     if (!to.getParentFile().mkdirs()) continue;
                     try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(to)) {
+                        if (in == null) throw new IOException("No file");
                         android.os.FileUtils.copy(in, out);
                         paths.add(to.getPath());
-                    } catch (IOException e) {
+                    } catch (IOException | SecurityException e) {
+                        to.delete();
+                        to.getParentFile().delete();
                         App.MAIN.post(() -> toast("That file can't be read"));
                     }
                 }
+                p.ownFiles(paths);
                 answer.accept(paths);
             }, "copy").start());
         } catch (ActivityNotFoundException e) {
@@ -1061,7 +1129,12 @@ public final class MainActivity extends Activity implements PageView.Host {
         double px = v.x(x), py = v.y(y);
         App.main(p.at(px, py), thing -> {
             boolean target = thing.has("link") || thing.has("image");
-            if (!target && thing.optBoolean("hasText") && !thing.optBoolean("field")) {
+            if (thing.optBoolean("field")) {
+                App.main(p.selectField(px, py), s -> {
+                    if (s.optBoolean("field")) selecting.begin(v, thing, s);
+                    else new Menus(this).thing(v, thing, px, py);
+                }, null);
+            } else if (!target && thing.optBoolean("hasText")) {
                 App.main(p.selectWord(px, py), s -> { if (!s.optString("text").isEmpty()) selecting.begin(v, thing, s); }, null);
             } else new Menus(this).thing(v, thing, px, py);
         }, null);

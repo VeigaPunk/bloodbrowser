@@ -58,8 +58,13 @@ public final class Installer {
         return STORE.matcher(url).matches() || EDGE.matcher(url).matches() || FIREFOX.matcher(url).matches() || GREASY.matcher(url).matches() || isFile(url);
     }
 
+    /** Whether an address can only be an extension or a user script; a zip or a plain script may be anything. */
+    public static boolean isPackage(String url) {
+        return canInstall(url) && !url.replaceFirst("[?#].*", "").toLowerCase(java.util.Locale.ROOT).matches("https?://.+(\\.zip|(?<!\\.user)\\.js)");
+    }
+
     static boolean isFile(String url) {
-        return url.replaceFirst("[?#].*", "").toLowerCase(java.util.Locale.ROOT).matches("https?://.+\\.(crx|xpi|user\\.js)");
+        return url.replaceFirst("[?#].*", "").toLowerCase(java.util.Locale.ROOT).matches("https?://.+\\.(crx|xpi|zip|js)");
     }
 
     /** Whether an address is a repository, which may or may not hold an extension. */
@@ -248,7 +253,6 @@ public final class Installer {
         Io.delete(c.staging);
         Extension e = new Extension(home, c.extension.id, lang);
         Json.put(e.state, "source", c.extension.source());
-        e.state.remove("enabled");
         e.save();
         return e;
     }

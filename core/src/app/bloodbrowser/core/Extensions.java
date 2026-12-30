@@ -3,7 +3,10 @@ package app.bloodbrowser.core;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -16,8 +19,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import app.bloodbrowser.core.Session.Context;
 import app.bloodbrowser.core.Session.Frame;
@@ -64,6 +69,7 @@ public final class Extensions {
 
     private static final Set<String> CONTENT = new HashSet<>(List.of("runtime.sendMessage", "runtime.connect"));
     private static final String GONE = "Could not establish connection. Receiving end does not exist.";
+    private static final long MOST_DOWNLOAD = 512L << 20, BLOB_PART = 2L << 20;
 
     private final Browser browser;
     private final Installer installer;
@@ -112,7 +118,7 @@ public final class Extensions {
                 return Io.failed(x);
             }
             all.put(e.id, e);
-            start(e, version == null ? Json.obj("reason", "install") : Json.obj("reason", "update", "previousVersion", version));
+            if (e.enabled()) start(e, version == null ? Json.obj("reason", "install") : Json.obj("reason", "update", "previousVersion", version));
             browser.listener.extensionsChanged();
             return CompletableFuture.completedFuture(e);
         });
@@ -160,9 +166,11 @@ public final class Extensions {
     }
 
     public void setSites(Extension e, List<String> sites) {
+        List<String> clean = new ArrayList<>();
+        for (String s : sites) if (s != null && !s.trim().isEmpty()) clean.add(s.trim());
         browser.loop.execute(() -> {
-            if (sites.isEmpty()) e.state.remove("sites");
-            else Json.put(e.state, "sites", sites);
+            if (clean.isEmpty()) e.state.remove("sites");
+            else Json.put(e.state, "sites", clean);
             e.save();
             if (e.enabled()) {
                 stop(e);
@@ -933,12 +941,71 @@ public final class Extensions {
     }
 
     private CompletableFuture<String> download(Context c, String url, String name) {
-        if (url.startsWith("blob:")) {
-            return c.session.evaluate(c.id, "(async()=>{const b=new Uint8Array(await(await fetch(" + Json.js(url) + ")).arrayBuffer());let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)})()")
-                    .thenCompose(v -> browser.work(() -> browser.saved(name.isEmpty() ? "download" : name, Base64.getDecoder().decode(String.valueOf(v)))));
-        }
-        if (url.startsWith("data:")) return browser.work(() -> browser.saved(name.isEmpty() ? "download" : name, dataUrl(url)));
-        return browser.work(() -> browser.saved(name.isEmpty() ? url.replaceFirst("[?#].*", "").replaceFirst(".*/", "") : name, Net.get(url, 512 << 20)));
+        String filename = name.isEmpty() ? "download" : name;
+        if (url.startsWith("blob:")) return saveBlob(c, url, filename);
+        if (url.startsWith("data:")) return browser.work(() -> {
+            if (url.length() > (64L << 20)) throw new IOException("That download is too large");
+            return browser.saved(filename, dataUrl(url));
+        });
+        String httpName = name.isEmpty() ? url.replaceFirst("[?#].*", "").replaceFirst(".*/", "") : name;
+        HttpURLConnection[] live = new HttpURLConnection[1];
+        CompletableFuture<String> cookie = !url.matches("(?i)https?://.*") ? CompletableFuture.completedFuture(null)
+                : c.session.send("Network.getCookies", "urls", Json.arr(url)).thenApply(r -> {
+                    StringBuilder b = new StringBuilder();
+                    for (JSONObject k : Json.objects(r.optJSONArray("cookies"))) b.append(b.length() == 0 ? "" : "; ").append(Json.str(k, "name")).append('=').append(Json.str(k, "value"));
+                    return b.length() == 0 ? null : b.toString();
+                }).exceptionally(x -> null);
+        return cookie.thenCompose(cookies -> browser.work(() -> {
+            File to = browser.downloadTarget();
+            try {
+                Net.download(url, MOST_DOWNLOAD, cookies, to, live);
+                return browser.saved(httpName, to);
+            } catch (IOException | RuntimeException e) {
+                to.delete();
+                throw e;
+            }
+        }));
+    }
+
+    /** Reads a blob a slice at a time and writes each slice to disk. */
+    private CompletableFuture<String> saveBlob(Context c, String url, String name) {
+        String key = UUID.randomUUID().toString();
+        String hold = "(async()=>{const r=await fetch(" + Json.js(url) + ");if(!r.ok)throw new Error('The file is gone');const b=await r.blob();"
+                + "globalThis.__bloodDl=globalThis.__bloodDl||new Map();globalThis.__bloodDl.set(" + Json.js(key) + ",b);return b.size})()";
+        return c.session.evaluate(c.id, hold).thenCompose(size -> {
+            long total = size instanceof Number n ? n.longValue() : 0;
+            if (total > MOST_DOWNLOAD) return Io.failed(new IOException("That download is larger than " + (MOST_DOWNLOAD >> 20) + " MB"));
+            return browser.work(() -> {
+                File to = browser.downloadTarget();
+                String drop = "globalThis.__bloodDl&&globalThis.__bloodDl.delete(" + Json.js(key) + ")";
+                try (OutputStream out = new FileOutputStream(to)) {
+                    for (long at = 0; at < total; at += BLOB_PART) {
+                        long end = Math.min(total, at + BLOB_PART);
+                        String part = "(async()=>{const b=globalThis.__bloodDl.get(" + Json.js(key) + ");if(!b)throw new Error('The file is gone');"
+                                + "const u=new Uint8Array(await b.slice(" + at + "," + end + ").arrayBuffer());let s='';"
+                                + "for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)})()";
+                        Object v;
+                        try {
+                            v = c.session.evaluate(c.id, part).get(60, TimeUnit.SECONDS);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("Download interrupted", e);
+                        } catch (ExecutionException e) {
+                            throw new IOException(e.getCause() != null ? String.valueOf(e.getCause().getMessage()) : e.getMessage(), e);
+                        } catch (TimeoutException e) {
+                            throw new IOException("The download timed out", e);
+                        }
+                        out.write(Base64.getDecoder().decode(String.valueOf(v)));
+                    }
+                } catch (IOException | RuntimeException e) {
+                    to.delete();
+                    c.session.evaluate(c.id, drop).exceptionally(x -> null);
+                    throw e;
+                }
+                c.session.evaluate(c.id, drop).exceptionally(x -> null);
+                return browser.saved(name, to);
+            });
+        });
     }
 
     static byte[] dataUrl(String url) throws IOException {
@@ -1520,7 +1587,8 @@ public final class Extensions {
                     if (!ok) throw new Refused("Only permissions specified in the manifest may be requested.");
                 }
                 CompletableFuture<Object> r = new CompletableFuture<>();
-                List<String> words = new ArrayList<>(names);
+                List<String> words = new ArrayList<>();
+                for (String p : names) words.add(Extension.grantInWords(p));
                 for (String h : origins) words.add(h.equals("<all_urls>") || h.matches("(\\*|https?)://\\*/.*") ? "Read and change your data on all websites" : "Read and change your data on " + h.replaceFirst("^[^:]*://", "").replaceFirst("/.*", ""));
                 browser.listener.ask(e, words, yes -> browser.loop.execute(() -> {
                     if (yes) {

@@ -333,6 +333,13 @@ final class PageView extends View implements Session.Screen {
         getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(), 0);
     }
 
+    /** Rebuilds the keyboard's text once the page has taken what was pasted. */
+    void pasted() {
+        postDelayed(() -> {
+            if (field != null && page != null) getContext().getSystemService(InputMethodManager.class).restartInput(this);
+        }, 150);
+    }
+
     @Override
     public boolean onCheckIsTextEditor() {
         return field != null;

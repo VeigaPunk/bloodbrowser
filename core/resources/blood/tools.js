@@ -62,7 +62,7 @@
       tell({ what: "choose", key, kind: "select", options: options.filter((o) => !o.hidden) });
     } else if (e.localName === "select" && e.multiple) {
       lists.set(key, e);
-      tell({ what: "choose", key, kind: "multiple", options: [...e.options].map((o, i) => ({ index: i, text: o.label || o.text, disabled: o.disabled, selected: o.selected })) });
+      tell({ what: "choose", key, kind: "multiple", options: [...e.options].map((o, i) => ({ index: i, text: o.label || o.text, group: o.parentElement.localName === "optgroup" ? o.parentElement.label : "", disabled: o.disabled || o.parentElement.disabled === true, selected: o.selected })) });
     } else if (e.localName === "input" && /^(date|time|datetime-local|month|week|color)$/.test(e.type) && !e.readOnly) {
       lists.set(key, e);
       tell({ what: "choose", key, kind: e.type, value: e.value, min: e.min, max: e.max });
@@ -111,17 +111,35 @@
     return r && { node: r.startContainer, offset: r.startOffset };
   };
   function selection() {
-    const e = active();
-    if (isText(e)) {
-      const text = e.type === "password" ? "" : e.value.slice(e.selectionStart ?? 0, e.selectionEnd ?? 0);
-      return text ? { text, field: true, rect: box(e.getBoundingClientRect()) } : {};
+    const e = active(), s = getSelection();
+    const pageRange = s.rangeCount && !s.isCollapsed && !(isText(e) && (s.anchorNode === e || e.contains(s.anchorNode)));
+    if (isText(e) && !pageRange) {
+      const start = e.selectionStart ?? 0, end = e.selectionEnd ?? 0;
+      const text = e.type === "password" ? "" : e.value.slice(Math.min(start, end), Math.max(start, end));
+      return { text, field: true, rect: box(e.getBoundingClientRect()) };
     }
-    const s = getSelection();
-    if (!s.rangeCount || s.isCollapsed) return {};
+    if (!s.rangeCount || s.isCollapsed) {
+      return editable(e) ? { text: "", field: true, rect: box(e.getBoundingClientRect()) } : {};
+    }
     const r = s.getRangeAt(0), rects = [...r.getClientRects()].filter((q) => q.width > 0);
     if (!rects.length) return {};
-    const a = rects[0], b = rects[rects.length - 1];
-    return { text: s.toString(), start: { x: a.left, y: a.bottom }, end: { x: b.right, y: b.bottom }, rect: box(r.getBoundingClientRect()), field: editable(r.commonAncestorContainer.parentElement) };
+    const a = rects[0], b = rects[rects.length - 1], n = r.commonAncestorContainer;
+    return { text: s.toString(), start: { x: a.left, y: a.bottom }, end: { x: b.right, y: b.bottom }, rect: box(r.getBoundingClientRect()), field: editable(n.nodeType === 1 ? n : n.parentElement) };
+  }
+  function wordAt(x, y) {
+    const p = spot(x, y);
+    if (p?.node?.nodeType !== 3) return {};
+    const text = p.node.data;
+    let from = p.offset, to = p.offset;
+    if (words) for (const w of words.segment(text)) {
+      if (p.offset >= w.index && p.offset < w.index + w.segment.length + (w.index + w.segment.length === text.length ? 1 : 0)) { from = w.index; to = w.index + w.segment.length; break; }
+    } else {
+      while (from > 0 && /[\p{L}\p{N}_]/u.test(text[from - 1])) from--;
+      while (to < text.length && /[\p{L}\p{N}_]/u.test(text[to])) to++;
+    }
+    if (!text.slice(from, to).trim()) return {};
+    getSelection().setBaseAndExtent(p.node, from, p.node, to);
+    return selection();
   }
 
   globalThis.__bt = {
@@ -145,19 +163,21 @@
       if (s.text) r.text = s.text;
       return r;
     },
-    word(x, y) {
-      const p = spot(x, y);
-      if (p?.node?.nodeType !== 3) return {};
-      const text = p.node.data;
-      let from = p.offset, to = p.offset;
-      if (words) for (const w of words.segment(text)) {
-        if (p.offset >= w.index && p.offset < w.index + w.segment.length + (w.index + w.segment.length === text.length ? 1 : 0)) { from = w.index; to = w.index + w.segment.length; break; }
+    word(x, y) { return wordAt(x, y); },
+    fieldAt(x, y) {
+      let e = deep(x, y);
+      while (e && !editable(e)) e = e.parentElement || e.getRootNode?.().host || null;
+      if (!editable(e)) return {};
+      if (!isText(e)) while (e.parentElement?.isContentEditable) e = e.parentElement;
+      e.focus({ preventScroll: true });
+      if (isText(e)) {
+        getSelection().removeAllRanges();
+        try { e.select(); } catch { try { e.setSelectionRange(0, e.value.length); } catch {} }
       } else {
-        while (from > 0 && /[\p{L}\p{N}_]/u.test(text[from - 1])) from--;
-        while (to < text.length && /[\p{L}\p{N}_]/u.test(text[to])) to++;
+        const w = wordAt(x, y);
+        if (!w.text) getSelection().selectAllChildren(e);
       }
-      if (!text.slice(from, to).trim()) return {};
-      getSelection().setBaseAndExtent(p.node, from, p.node, to);
+      look();
       return selection();
     },
     drag(end, x, y) {
@@ -171,11 +191,18 @@
     },
     all() {
       const e = active();
-      if (isText(e)) e.select(); else getSelection().selectAllChildren(e?.isContentEditable ? e : document.body);
+      if (isText(e)) { try { e.select(); } catch { try { e.setSelectionRange(0, e.value.length); } catch {} } }
+      else getSelection().selectAllChildren(e?.isContentEditable ? e : document.body);
       return selection();
     },
     selection,
-    clear() { getSelection().removeAllRanges(); return {}; },
+    clear() {
+      const e = active(), s = getSelection();
+      if (isText(e)) { try { const at = e.selectionEnd ?? 0; e.setSelectionRange(at, at); } catch {} }
+      else if (editable(e) && s.rangeCount) s.collapseToEnd();
+      else s.removeAllRanges();
+      return {};
+    },
     find(text, back) {
       if (!text) { getSelection().removeAllRanges(); return { count: 0 }; }
       const found = window.find(text, false, back, true, false, true, false);

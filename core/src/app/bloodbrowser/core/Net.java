@@ -3,8 +3,11 @@ package app.bloodbrowser.core;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
@@ -21,9 +24,45 @@ final class Net {
 
     /** A file for the app itself. A server that is busy for a moment is asked again. */
     static byte[] get(String url, long limit) throws IOException {
+        return get(url, limit, null);
+    }
+
+    /** A file for the app itself, with cookies that redirects do not take to another origin. */
+    static byte[] get(String url, long limit, String cookie) throws IOException {
+        JSONArray headers = cookie == null ? null : Json.arr(Json.arr("Cookie", cookie));
         for (int tries = 1; ; tries++) {
             try {
-                return open(url, "GET", null, null, u -> true, true, new HttpURLConnection[1], c -> Io.readAll(c.getInputStream(), limit));
+                return open(url, "GET", headers, null, u -> true, true, new HttpURLConnection[1], c -> Io.readAll(c.getInputStream(), limit));
+            } catch (Busy e) {
+                if (tries == 3) throw e;
+                try {
+                    Thread.sleep(1500L * tries);
+                } catch (InterruptedException x) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /** Streams a download straight to a file so it never fills memory. */
+    static void download(String url, long limit, String cookie, File to, HttpURLConnection[] live) throws IOException {
+        JSONArray headers = cookie == null ? null : Json.arr(Json.arr("Cookie", cookie));
+        for (int tries = 1; ; tries++) {
+            try {
+                open(url, "GET", headers, null, u -> true, true, live, c -> {
+                    try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(to)) {
+                        byte[] buffer = new byte[65536];
+                        long total = 0;
+                        for (int n; (n = in.read(buffer)) > 0; ) {
+                            total += n;
+                            if (total > limit) throw new IOException("That download is larger than " + (limit >> 20) + " MB");
+                            out.write(buffer, 0, n);
+                        }
+                    }
+                    return null;
+                });
+                return;
             } catch (Busy e) {
                 if (tries == 3) throw e;
                 try {

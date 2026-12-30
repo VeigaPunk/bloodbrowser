@@ -1,6 +1,9 @@
 package app.bloodbrowser;
 
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ClipDescription;
 import android.content.res.ColorStateList;
 import android.graphics.Rect;
 import android.view.ActionMode;
@@ -17,6 +20,7 @@ import org.json.JSONObject;
 import java.util.List;
 
 import app.bloodbrowser.core.Extensions;
+import app.bloodbrowser.core.Session;
 
 /** The two handles of a selection and the bar of what can be done with it. */
 final class Selecting {
@@ -98,7 +102,24 @@ final class Selecting {
         boolean here = view.getParent() == stage;
         place(first, here ? s.optJSONObject("start") : null);
         place(last, here ? s.optJSONObject("end") : null);
-        if (mode != null) mode.invalidateContentRect();
+        if (mode != null) {
+            mode.invalidateContentRect();
+            mode.invalidate();
+        }
+    }
+
+    private boolean hasClipboardText() {
+        ClipboardManager cm = a.getSystemService(ClipboardManager.class);
+        ClipDescription d = cm == null || !cm.hasPrimaryClip() ? null : cm.getPrimaryClipDescription();
+        return d != null && (d.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) || d.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML));
+    }
+
+    private String clipboardText() {
+        ClipboardManager cm = a.getSystemService(ClipboardManager.class);
+        ClipData c = cm == null ? null : cm.getPrimaryClip();
+        if (c == null || c.getItemCount() == 0) return "";
+        CharSequence text = c.getItemAt(0).coerceToText(a);
+        return text == null ? "" : text.toString();
     }
 
     private void place(View h, JSONObject p) {
@@ -111,12 +132,16 @@ final class Selecting {
 
     void end() {
         if (now == null) return;
+        hide();
+        if (view.page() != null) view.page().clearSelection();
+    }
+
+    private void hide() {
         now = null;
         first.setVisibility(View.GONE);
         last.setVisibility(View.GONE);
         if (mode != null) mode.finish();
         mode = null;
-        if (view.page() != null) view.page().clearSelection();
         items = List.of();
     }
 
@@ -124,16 +149,23 @@ final class Selecting {
         @Override
         public boolean onCreateActionMode(ActionMode m, Menu menu) {
             menu.add(0, 1, 0, android.R.string.copy);
-            menu.add(0, 2, 1, "Search");
-            menu.add(0, 3, 2, "Share");
-            menu.add(0, 4, 3, android.R.string.selectAll);
+            if (now != null && now.optBoolean("field")) menu.add(0, 5, 1, android.R.string.paste);
+            menu.add(0, 2, 2, "Search");
+            menu.add(0, 3, 3, "Share");
+            menu.add(0, 4, 4, android.R.string.selectAll);
             for (int i = 0; i < items.size(); i++) menu.add(1, 100 + i, 10 + i, items.get(i).title());
-            return true;
+            return onPrepareActionMode(m, menu);
         }
 
         @Override
         public boolean onPrepareActionMode(ActionMode m, Menu menu) {
-            return false;
+            String text = now == null ? "" : now.optString("text");
+            MenuItem copy = menu.findItem(1), search = menu.findItem(2), share = menu.findItem(3), paste = menu.findItem(5);
+            if (copy != null) copy.setEnabled(!text.isEmpty());
+            if (search != null) search.setEnabled(!text.isEmpty());
+            if (share != null) share.setEnabled(!text.isEmpty());
+            if (paste != null) paste.setEnabled(hasClipboardText());
+            return true;
         }
 
         @Override
@@ -141,17 +173,31 @@ final class Selecting {
             if (now == null) return true;
             String text = now.optString("text");
             switch (i.getItemId()) {
-                case 1 -> a.copy(text);
+                case 1 -> { if (!text.isEmpty()) a.copy(text); }
                 case 2 -> {
+                    if (text.isEmpty()) return true;
                     end();
                     a.browser.open(a.app.settings().getString("search", Menus.ENGINES[1]).replace("%s", android.net.Uri.encode(text)), true);
                 }
-                case 3 -> a.share(text);
+                case 3 -> { if (!text.isEmpty()) a.share(text); }
                 case 4 -> {
-                    App.main(view.page().selectAll(), s -> { if (now != null) show(s); }, null);
+                    if (view.page() != null) App.main(view.page().selectAll(), s -> { if (now != null) show(s); }, null);
                     return true;
                 }
-                default -> a.browser.extensions.choose(items.get(i.getItemId() - 100), described());
+                case 5 -> {
+                    if (!i.isEnabled() || view.page() == null) return true;
+                    String paste = clipboardText();
+                    if (paste.isEmpty()) return true;
+                    Session page = view.page();
+                    page.type(paste);
+                    view.pasted();
+                    hide();
+                    return true;
+                }
+                default -> {
+                    if (i.getItemId() < 100 || i.getItemId() - 100 >= items.size()) return true;
+                    a.browser.extensions.choose(items.get(i.getItemId() - 100), described());
+                }
             }
             end();
             return true;

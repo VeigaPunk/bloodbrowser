@@ -33,6 +33,8 @@ public final class Tab extends Session {
     String pending;
     boolean waking;
     private boolean committed;
+    private volatile int viewWidth = 412, viewHeight = 780;
+    private volatile double viewScale = 2;
 
     Tab(Browser browser, int id, String url) {
         super(browser);
@@ -228,9 +230,8 @@ public final class Tab extends Session {
                 return;
             }
             agent();
-            int w = width;
             width = 0;
-            resize(w, height, scale);
+            resize(viewWidth, viewHeight, viewScale);
             send("Page.reload");
             changed();
         });
@@ -238,6 +239,11 @@ public final class Tab extends Session {
 
     @Override
     public void resize(int width, int height, double scale) {
+        if (width > 0 && height > 0) {
+            viewWidth = width;
+            viewHeight = height;
+            viewScale = scale;
+        }
         // A desktop page is laid out wide and shown smaller.
         if (desktop && width > 0 && width < 980) {
             double by = 980.0 / width;

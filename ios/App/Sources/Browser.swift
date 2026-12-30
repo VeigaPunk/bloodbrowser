@@ -56,6 +56,8 @@ final class Browser: NSObject, ObservableObject {
     private var waiting: [() -> Void]? = []
     private var after: (() -> Void)?
     private var getting: Task<Void, Never>?
+    private var work: Task<Package, Error>?
+    private var reading: Task<Data, Error>?
     private var saving = false
     private let session = Disk.home.appendingPathComponent("session.json")
 
@@ -195,6 +197,10 @@ final class Browser: NSObject, ObservableObject {
         leaving = false
         getting?.cancel()
         getting = nil
+        work?.cancel()
+        work = nil
+        reading?.cancel()
+        reading = nil
         let a = after
         after = nil
         a?()
@@ -240,25 +246,64 @@ final class Browser: NSObject, ObservableObject {
 
     func take(_ data: Data, named name: String) { get { try await Package.open(data, source: name, get: Browser.get) } }
 
+    private static let mostFileBytes = 128 << 20
+
     func take(_ file: URL) {
-        let open = file.startAccessingSecurityScopedResource()
-        defer { if open { file.stopAccessingSecurityScopedResource() } }
-        do { take(try Data(contentsOf: file), named: file.lastPathComponent) } catch { Task { await Ask.say("That file can't be read", error.localizedDescription) } }
+        show(.getting)
+        getting?.cancel()
+        work?.cancel()
+        reading?.cancel()
+        let child = Task.detached { () throws -> Data in
+            let open = file.startAccessingSecurityScopedResource()
+            defer { if open { file.stopAccessingSecurityScopedResource() } }
+            try Task.checkCancellation()
+            let values: URLResourceValues = try file.resourceValues(forKeys: [.fileSizeKey])
+            if let size = values.fileSize, size > Browser.mostFileBytes { throw Trouble("Files over 128 MB can't be added here") }
+            let data = try Data(contentsOf: file, options: [])
+            try Task.checkCancellation()
+            guard data.count <= Browser.mostFileBytes else { throw Trouble("Files over 128 MB can't be added here") }
+            return data
+        }
+        reading = child
+        getting = Task {
+            do {
+                let data = try await child.value
+                try Task.checkCancellation()
+                reading = nil
+                getting = nil
+                take(data, named: file.lastPathComponent)
+            } catch {
+                if Task.isCancelled { return }
+                reading = nil
+                getting = nil
+                close { Task { await Ask.say("That file can't be read", error.localizedDescription) } }
+            }
+        }
     }
 
     private func get(_ make: @escaping @Sendable () async throws -> Package) {
         show(.getting)
+        getting?.cancel()
+        work?.cancel()
+        let child = Task.detached(operation: make)
+        work = child
         getting = Task {
             do {
-                let package = try await Task.detached(operation: make).value
+                let package = try await child.value
+                try Task.checkCancellation()
                 Addons.log.notice("unpacked \(package.name, privacy: .public), \(package.files.count) files")
                 let c = try await addons.stage(package)
+                do { try Task.checkCancellation() } catch {
+                    addons.discard(c)
+                    throw error
+                }
                 Addons.log.notice("looked at \(package.name, privacy: .public)")
-                if Task.isCancelled { return }
+                work = nil
                 getting = nil
                 place = .offer(c)
             } catch {
                 if Task.isCancelled { return }
+                work = nil
                 getting = nil
                 close { Task { await Ask.say("Nothing to install", error.localizedDescription) } }
             }
@@ -279,7 +324,12 @@ extension Browser: WKWebExtensionWindow {
     func windowType(for _: WKWebExtensionContext) -> WKWebExtension.WindowType { .normal }
     func windowState(for _: WKWebExtensionContext) -> WKWebExtension.WindowState { .normal }
     func isPrivate(for _: WKWebExtensionContext) -> Bool { false }
-    func frame(for _: WKWebExtensionContext) -> CGRect { UIScreen.main.bounds }
+    func frame(for _: WKWebExtensionContext) -> CGRect {
+        if let window = active?.page?.window, !window.bounds.isEmpty { return window.convert(window.bounds, to: nil) }
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        if let window = scene?.windows.first(where: { $0.isKeyWindow }) { return window.convert(window.bounds, to: nil) }
+        return UIScreen.main.bounds
+    }
     func screenFrame(for _: WKWebExtensionContext) -> CGRect { UIScreen.main.bounds }
 }
 
@@ -313,10 +363,13 @@ extension Browser {
     func saved(_ file: URL) { say("Saved \(file.lastPathComponent)", "Share") { Ask.share([file]) } }
 
     /// Keeps something made from the page.
-    func keep(_ data: Data, named name: String) {
-        let to = Disk.free(name)
+    func keep(_ data: Data, named name: String) async {
         do {
-            try data.write(to: to)
+            let to = try await Task.detached { () throws -> URL in
+                let to = Disk.free(name)
+                try data.write(to: to)
+                return to
+            }.value
             saved(to)
         } catch { say("\(name) couldn't be saved") }
     }

@@ -39,7 +39,7 @@ final class Relay implements Browser.Listener {
     public void ask(Extension e, List<String> wants, Consumer<Boolean> answer) { ask(s -> s.askPermission(e, wants, answer), () -> answer.accept(false)); }
     public void notify(Extension e, String id, String title, String text) { tell(s -> s.notifyFrom(e, id, title, text)); }
     public void dialog(Session p, String type, String message, String text, BiConsumer<Boolean, String> answer) { ask(s -> s.pageDialog(p, type, message, text, answer), () -> answer.accept(false, "")); }
-    public void chooseFiles(Session p, boolean several, Consumer<List<String>> answer) { ask(s -> s.chooseFiles(several, answer), () -> answer.accept(List.of())); }
+    public void chooseFiles(Session p, boolean several, Consumer<List<String>> answer) { ask(s -> s.chooseFiles(p, several, answer), () -> answer.accept(List.of())); }
     public void downloaded(String name, File file) { tell(s -> s.downloaded(name, file)); }
     public void copy(String text) { tell(s -> s.copy(text)); }
     public void restarted() { tell(s -> s.toast("The engine stopped and was started again")); }
