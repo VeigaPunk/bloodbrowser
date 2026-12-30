@@ -1,0 +1,8 @@
+
+app.bloodbrowser.AppTest:.........
+
+Time: 251.786
+
+OK (10 tests)
+
+

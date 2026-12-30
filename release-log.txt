@@ -1,0 +1,87 @@
+12-30 21:27:34.320  6996  7018 I chatty  : uid=10167(u0_a167) app.bloodbrowser identical 4 lines
+12-30 21:27:34.583  6996  7018 I chatty  : uid=10167(u0_a167) app.bloodbrowser identical 3 lines
+12-30 21:27:34.661  6996  6996 D LifecycleMonitor: Lifecycle status change: app.bloodbrowser.MainActivity@4baf2e9 in: STOPPED
+12-30 21:27:34.667  6996  6996 D LifecycleMonitor: Lifecycle status change: app.bloodbrowser.MainActivity@4baf2e9 in: DESTROYED
+12-30 21:27:34.710   523  1751 I ActivityManager: Force stopping app.bloodbrowser appid=10167 user=0: finished inst
+12-30 21:27:34.710   523  1751 I ActivityManager: Killing 6996:app.bloodbrowser/u0a167 (adj 0): stop app.bloodbrowser due to finished inst
+12-30 21:27:35.564   523   568 I ActivityManager: Force stopping app.bloodbrowser.test appid=10168 user=-1: deletePackageX
+12-30 21:27:35.634   523   584 I ActivityManager: Force stopping app.bloodbrowser.test appid=10168 user=0: pkg removed
+12-30 21:27:35.641  1779  1779 I MediaProvider: Invalidating LocalCallingIdentity cache for package app.bloodbrowser.test. Reason: package android.intent.action.PACKAGE_REMOVED
+12-30 21:27:35.641   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser.test flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-30 21:27:35.641   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser.test flg=0x4000010 (has extras) } to com.google.android.apps.maps/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+12-30 21:27:35.641   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser.test flg=0x4000010 (has extras) } to com.google.android.apps.photos/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+12-30 21:27:35.641   523   632 V StorageManagerService: Package app.bloodbrowser.test does not have legacy storage
+12-30 21:27:35.641   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser.test flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-30 21:27:35.641   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser.test flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-30 21:27:35.641   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser.test flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-30 21:27:35.643  1810  1810 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser.test flg=0x4000010 (has extras) }
+12-30 21:27:35.645  1220  1220 I GeofencerStateMachine: removeGeofences: removeRequest=RemoveGeofencingRequest[REMOVE_ALL packageName=app.bloodbrowser.test]
+12-30 21:27:35.651   523   616 I RollbackManager: broadcast=ACTION_PACKAGE_FULLY_REMOVED pkg=app.bloodbrowser.test
+12-30 21:27:35.664   523   523 W WifiService: Couldn't get PackageInfo for package:app.bloodbrowser.test
+12-30 21:27:35.664   523   523 D WifiService: Remove settings for package:app.bloodbrowser.test
+12-30 21:27:35.664   523   687 D WifiConfigManager: Remove all networks for app ApplicationInfo{ee27fa4 app.bloodbrowser.test}
+12-30 21:27:35.674   523   523 W WifiService: Couldn't get PackageInfo for package:app.bloodbrowser.test
+12-30 21:27:35.674   523   523 D WifiService: Remove settings for package:app.bloodbrowser.test
+12-30 21:27:35.675   523   523 I ConditionProviders: Disallowing condition provider app.bloodbrowser.test
+12-30 21:27:35.689   523   687 I PasspointManager: No app ops listener found for app.bloodbrowser.test
+12-30 21:27:35.690   523   687 D WifiConfigManager: Remove all networks for app ApplicationInfo{fcf36a3 app.bloodbrowser.test}
+12-30 21:27:35.699   523   687 I PasspointManager: No app ops listener found for app.bloodbrowser.test
+12-30 21:27:35.716  1448  7388 I Icing   : doRemovePackageData app.bloodbrowser.test [CONTEXT service_id=21 ]
+12-30 21:27:35.722   523   568 I ActivityManager: Force stopping app.bloodbrowser appid=10167 user=-1: deletePackageX
+12-30 21:27:35.770   974   974 D Launcher.Model: package removed received app.bloodbrowser.test
+12-30 21:27:35.770   974  1011 D PackageUpdatedTask: Removing app iconapp.bloodbrowser.test
+12-30 21:27:35.865  1448  7197 W SQLiteLog: (28) double-quoted string literal: "app.bloodbrowser.test"
+12-30 21:27:35.915   523   584 I ActivityManager: Force stopping app.bloodbrowser appid=10167 user=0: pkg removed
+12-30 21:27:35.922  1779  1779 I MediaProvider: Invalidating LocalCallingIdentity cache for package app.bloodbrowser. Reason: package android.intent.action.PACKAGE_REMOVED
+12-30 21:27:35.924   523   632 V StorageManagerService: Package app.bloodbrowser does not have legacy storage
+12-30 21:27:35.925  1810  1810 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser flg=0x4000010 (has extras) }
+12-30 21:27:35.952   523   523 W WifiService: Couldn't get PackageInfo for package:app.bloodbrowser
+12-30 21:27:35.952   523   523 D WifiService: Remove settings for package:app.bloodbrowser
+12-30 21:27:35.956   523   687 D WifiConfigManager: Remove all networks for app ApplicationInfo{4db0e7d app.bloodbrowser}
+12-30 21:27:35.956  1220  1220 I GeofencerStateMachine: removeGeofences: removeRequest=RemoveGeofencingRequest[REMOVE_ALL packageName=app.bloodbrowser]
+12-30 21:27:35.962   523   687 I PasspointManager: No app ops listener found for app.bloodbrowser
+12-30 21:27:35.973   523   523 I ConditionProviders: Disallowing condition provider app.bloodbrowser
+12-30 21:27:35.978   523   616 I RollbackManager: broadcast=ACTION_PACKAGE_FULLY_REMOVED pkg=app.bloodbrowser
+12-30 21:27:35.979   974   974 D Launcher.Model: package removed received app.bloodbrowser
+12-30 21:27:35.980   523   523 W WifiService: Couldn't get PackageInfo for package:app.bloodbrowser
+12-30 21:27:35.980   523   523 D WifiService: Remove settings for package:app.bloodbrowser
+12-30 21:27:35.980   523   687 D WifiConfigManager: Remove all networks for app ApplicationInfo{4d282 app.bloodbrowser}
+12-30 21:27:35.987   974  1011 D PackageUpdatedTask: Removing app iconapp.bloodbrowser
+12-30 21:27:35.989   523   687 I PasspointManager: No app ops listener found for app.bloodbrowser
+12-30 21:27:36.009  1448  7358 W SQLiteLog: (28) double-quoted string literal: "app.bloodbrowser"
+12-30 21:27:36.014  1448  7400 I Icing   : doRemovePackageData app.bloodbrowser [CONTEXT service_id=21 ]
+12-30 21:27:36.224   523  3817 W PackageManager: Could not find package setting for package: app.bloodbrowser.test
+12-30 21:27:36.224   523  3817 W PackageManager: Could not find package setting for package: app.bloodbrowser
+12-30 21:27:36.674   523   584 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~5fRP3JeG1-MgKyaTvtpdxw==/app.bloodbrowser-goRWknNDPXZDlQQCRJp4XA==/base.apk pkg=app.bloodbrowser isa=x86_64 dexoptFlags=boot_complete,profile_guided,public,enable_hidden_api_checks targetFilter=speed-profile oatDir=/data/app/~~5fRP3JeG1-MgKyaTvtpdxw==/app.bloodbrowser-goRWknNDPXZDlQQCRJp4XA==/oat classLoaderContext=PCL[]{}
+12-30 21:27:36.675   448   606 V installd: DexInv: --- BEGIN '/data/app/~~5fRP3JeG1-MgKyaTvtpdxw==/app.bloodbrowser-goRWknNDPXZDlQQCRJp4XA==/base.apk' ---
+12-30 21:27:36.701  7469  7469 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=speed-profile --classpath-dir=/data/app/~~5fRP3JeG1-MgKyaTvtpdxw==/app.bloodbrowser-goRWknNDPXZDlQQCRJp4XA== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=install
+12-30 21:27:36.791  1779  3226 I MediaProvider: Begin Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:app.bloodbrowser.test flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+12-30 21:27:36.792  1779  3226 I MediaProvider: End Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:app.bloodbrowser.test flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+12-30 21:27:36.796   523  1739 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-30 21:27:36.797   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.apps.maps/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+12-30 21:27:36.797   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.apps.photos/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+12-30 21:27:36.798   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-30 21:27:36.798   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-30 21:27:36.798   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-30 21:27:36.802   448   606 V installd: DexInv: --- END '/data/app/~~5fRP3JeG1-MgKyaTvtpdxw==/app.bloodbrowser-goRWknNDPXZDlQQCRJp4XA==/base.apk' (success) ---
+12-30 21:27:36.828  1779  1779 I MediaProvider: Invalidating LocalCallingIdentity cache for package app.bloodbrowser. Reason: package android.intent.action.PACKAGE_ADDED
+12-30 21:27:36.829  1810  1810 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 (has extras) }
+12-30 21:27:36.838   738   738 D AvrcpMediaPlayerList: Name of package changed: app.bloodbrowser
+12-30 21:27:36.858  1220  7363 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-30 21:27:36.859  1220  7364 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-30 21:27:36.886  1448  7362 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-30 21:27:36.898  1448  7197 I FontsPackageChangeOp: Package app.bloodbrowser has no metadata
+12-30 21:27:36.909  1448  7362 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://AGzorA6JPGT0y4NJWjjxMClc5OgLkjMhiG2wG09oNely5XsNo3yHrvOQ6IgXggnMaQvns0DanybmHpasJiVW0g==@app.bloodbrowser/ was not found. Marking affiliation data as stale...
+12-30 21:27:36.937   523  2084 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=https://example.com/... flg=0x10000000 cmp=app.bloodbrowser/.MainActivity} from uid 2000
+12-30 21:27:36.975   523   569 I ActivityManager: Start proc 7514:app.bloodbrowser/u0a169 for pre-top-activity {app.bloodbrowser/app.bloodbrowser.MainActivity}
+12-30 21:27:37.930  1779  3226 I MediaProvider: Begin Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:app.bloodbrowser flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+12-30 21:27:37.931  1779  3226 I MediaProvider: End Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:app.bloodbrowser flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+12-30 21:27:37.940   523   680 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-30 21:27:37.940   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-30 21:27:37.940   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-30 21:27:37.940   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-30 21:27:37.940   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-30 21:27:37.940   523   568 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.bloodbrowser flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-30 21:27:38.339   523   567 D ArtManagerInternalImpl: /data/misc/iorapd/app.bloodbrowser/2/app.bloodbrowser.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-30 21:27:38.348   523   567 I ActivityTaskManager: Displayed app.bloodbrowser/.MainActivity: +1s403ms
+12-30 21:27:41.975   449  7512 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/app.bloodbrowser/2/app.bloodbrowser.MainActivity/raw_traces/1798666061974801465.perfetto_trace.pb
